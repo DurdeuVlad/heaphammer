@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+Seven bugs found while capturing the CurseForge gallery on a Fabric 1.21.1 client with HeapHammer 1.2.1:
+- **Runs stuck in CLEANING_UP**: the entity, block entity and chunk executors re-armed the hold after every REMOVE/RELEASE, so one iteration took `batch x hold` ticks instead of `hold`. The hold now runs once per iteration.
+- **Entities and block entities always at y=64**: they floated above superflat worlds and were buried in terrain elsewhere. Plans now carry a surface sentinel that the executor resolves to the `MOTION_BLOCKING_NO_LEAVES` heightmap at run time (`PlatformAdapter#getSurfaceY`). Plans saved by older versions keep their explicit y.
+- **`--center` and `--radius` ignored** by `entities`, `blockentities` and `players`: the commands overwrote them with the player position. Both flags are now honored in block coordinates; without `--radius`, entities default to 24 blocks as before.
+- **Entity pool sampled the whole registry** (arrows, items, boats, lightning, primed TNT, the ender dragon). It now holds only summonable mobs with a spawn egg, and the planner never picks `minecraft:ender_dragon` or `minecraft:wither`. This removes a source of false SUSPICIOUS verdicts on clean servers.
+- **`/hh stop` left block entities behind and `/hh cleanup` removed 0**: gravity blocks (suspicious sand/gravel) fell away from their tracked position and unsupported blocks popped off. Placement now skips `Fallable` blocks and blocks that cannot survive at the position, never overwrites a non-replaceable block, and removal only clears a position that still holds the block HeapHammer placed.
+- **`/hh help` was incomplete**: it now lists every registered command, including `report diff`, `diagnostics histogram`, `config show` and `blockentities`. A unit test fails if a new top-level command is missing from help.
+- **Rationale printed `+-436.50 MB`** for negative deltas. Signs are now formatted once (`%+.2f`).
+
+Found while re-checking those fixes in game:
+- **Slimes, magma cubes and tadpoles left entities behind**: other pool mobs killed slimes during the hold and the split children were never tracked, and tadpoles dry out on land. These types are no longer sampled. Water-only mobs (spawn placement `IN_WATER`: fish, squid, dolphins, guardians) are left out too, since they suffocated on land and their drops were untracked.
+- **Verdicts flipped between identical runs**: a run with a +96 MB/cycle slope was reported as a stable PASS because its final heap was below the baseline, and three cleanup checkpoints were enough for SUSPICIOUS. PASS now requires a flat slope, and a growth verdict needs at least 4 cleanup checkpoints (otherwise INCONCLUSIVE with a hint to run more iterations).
+
+---
+
 ## [1.1.1] - 2026-09-30
 
 ### Distribution & Platform Presentation

@@ -43,6 +43,8 @@ public record ExperimentSpec(
 ) {
     public static final String DEFAULT_DIMENSION = "minecraft:overworld";
     public static final String DEFAULT_STRATEGY = "SPIRAL";
+    /** Default radius: chunks for chunk workloads; scaled to blocks by the block-scoped commands. */
+    public static final int DEFAULT_RADIUS = 6;
 
     public ExperimentSpec {
         Objects.requireNonNull(scenarioId, "scenarioId must not be null");
@@ -53,7 +55,8 @@ public record ExperimentSpec(
         int maxRadius = config != null ? config.getMaxRadius() : 32;
         int effectiveMaxRadius = ScenarioId.ENTITIES.equals(scenarioId) ? maxRadius * 4 : maxRadius;
         if (radius <= 0 || radius > effectiveMaxRadius) {
-            throw new IllegalArgumentException("Radius " + radius + " exceeds configured safety ceiling (" + effectiveMaxRadius + " chunks). " +
+            String unit = ScenarioId.ENTITIES.equals(scenarioId) ? " blocks" : " chunks";
+            throw new IllegalArgumentException("Radius " + radius + " exceeds configured safety ceiling (" + effectiveMaxRadius + unit + "). " +
                     "To allow a larger radius, increase 'maxRadius' in config/heaphammer.json and run '/hh config reload'.");
         }
 
@@ -182,7 +185,7 @@ public record ExperimentSpec(
         private String dimension = DEFAULT_DIMENSION;
         private int centerX = 0;
         private int centerZ = 0;
-        private int radius = 6;
+        private int radius = DEFAULT_RADIUS;
         private int iterations = 5;
         private int batchSize = 9;
         private String strategy = DEFAULT_STRATEGY;
