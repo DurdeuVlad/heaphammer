@@ -12,12 +12,12 @@
  {
   "file": "03-suspicious.jpg",
   "title": "Catch a leak in about a minute",
-  "description": "A real run with a leaking test mod: SUSPICIOUS, +266 MB per cycle, R² 0.94, in 62 seconds. The replay line reruns it exactly."
+  "description": "A real run with a leaking test mod: SUSPICIOUS, +13.35 MB per cycle, R² 0.94, in 15 seconds. The replay line reruns it exactly."
  },
  {
   "file": "04-diff.jpg",
   "title": "Prove which change caused it",
-  "description": "/hh report diff compares two runs: same environment, PASS to SUSPICIOUS, +621 MB per cycle more."
+  "description": "/hh report diff compares two runs in the same environment: +0.13 MB per cycle without the leaking mod, +13.35 with it. PASS to SUSPICIOUS."
  },
  {
   "file": "05-histogram.jpg",

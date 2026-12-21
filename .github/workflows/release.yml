@@ -370,9 +370,8 @@ jobs:
               *) gv_str="$mc" ;;
             esac
 
-            if [[ "$ver" == *"alpha"* ]]; then
-              vtype="alpha"
-            elif [[ "$ver" == *"beta"* || "$ver" == *"-rc"* ]]; then
+            # CurseForge search hides projects whose files are all Alpha, so alpha versions upload as Beta.
+            if [[ "$ver" == *"alpha"* || "$ver" == *"beta"* || "$ver" == *"-rc"* ]]; then
               vtype="beta"
             else
               vtype="release"
