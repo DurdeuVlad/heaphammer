@@ -32,7 +32,15 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
     private int settleTicksRemaining = 0;
     private boolean waitingForHold = false;
     private boolean waitingForSettle = false;
+    // The hold phase runs once per iteration, between the last SPAWN/PLACE and the first REMOVE.
+    // Without this flag every REMOVE re-armed the hold, so the run sat in CLEANING_UP/HOLDING
+    // for holdTicks per removed object (bug found in the 1.2.1 capture run).
+    private boolean holdCompletedForIteration = false;
     private boolean baselineRecorded = false;
+    // Surface Y resolved for each block column placed in the current iteration, keyed by
+    // packed (x, z). REMOVE operations reuse it so they clear exactly the block that PLACE
+    // set; a column with no entry was never placed and is left untouched.
+    private final Map<Long, Integer> resolvedSurfaceY = new HashMap<>();
 
     public BlockEntityScenarioExecutor(
             ExperimentPlan plan,
@@ -117,6 +125,7 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
                 checkpointTrigger.accept(isWarmup ? CheckpointPhase.WARMUP : CheckpointPhase.ITERATION_CLEANUP, currentIteration);
 
                 currentIteration++;
+                holdCompletedForIteration = false;
                 if (currentIteration >= plan.spec().iterations()) {
                     completeExperiment();
                     return;
@@ -138,14 +147,20 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
             }
 
             if (ResolvedBlockEntityOperation.ACTION_PLACE.equals(op.action())) {
-                if (adapter.placeBlockEntity(op.dimension(), op.blockEntityTypeId(), op.x(), op.y(), op.z())
-                        && recoveryJournal != null) {
-                    recoveryJournal.recordBlockPlaced(op.x(), op.y(), op.z());
+                int y = op.usesSurfaceY() ? adapter.getSurfaceY(op.dimension(), op.x(), op.z()) : op.y();
+                if (adapter.placeBlockEntity(op.dimension(), op.blockEntityTypeId(), op.x(), y, op.z())) {
+                    if (op.usesSurfaceY()) {
+                        resolvedSurfaceY.put(columnKey(op.x(), op.z()), y);
+                    }
+                    if (recoveryJournal != null) {
+                        recoveryJournal.recordBlockPlaced(op.x(), y, op.z());
+                    }
                 }
             } else if (ResolvedBlockEntityOperation.ACTION_REMOVE.equals(op.action())) {
-                if (adapter.removeBlockEntity(op.dimension(), op.x(), op.y(), op.z())
+                Integer y = op.usesSurfaceY() ? resolvedSurfaceY.remove(columnKey(op.x(), op.z())) : Integer.valueOf(op.y());
+                if (y != null && adapter.removeBlockEntity(op.dimension(), op.x(), y, op.z())
                         && recoveryJournal != null) {
-                    recoveryJournal.recordBlockRemoved(op.x(), op.y(), op.z());
+                    recoveryJournal.recordBlockRemoved(op.x(), y, op.z());
                 }
             }
 
@@ -157,8 +172,9 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
                     ops.get(currentOperationIndex).iteration() == currentIteration &&
                     ResolvedBlockEntityOperation.ACTION_REMOVE.equals(ops.get(currentOperationIndex).action());
 
-            if (nextIsRemove && !waitingForHold) {
+            if (nextIsRemove && !waitingForHold && !holdCompletedForIteration) {
                 waitingForHold = true;
+                holdCompletedForIteration = true;
                 holdTicksRemaining = plan.spec().holdTicks();
                 stateMachine.transitionTo(ExperimentState.HOLDING, "Holding block entities for " + holdTicksRemaining + " ticks");
                 return;
@@ -179,12 +195,18 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
     @Override
     public synchronized void stop(String reason) {
         stateMachine.transitionTo(ExperimentState.STOPPING, "Stopping: " + reason);
+        resolvedSurfaceY.clear();
         adapter.removeAllTestBlockEntities(plan.spec().dimension());
         stateMachine.transitionTo(ExperimentState.ABORTED, "Aborted: " + reason);
         completionCallback.accept(ExperimentState.ABORTED);
     }
 
+    private static long columnKey(int x, int z) {
+        return (((long) x) << 32) | (z & 0xFFFFFFFFL);
+    }
+
     private void completeExperiment() {
+        resolvedSurfaceY.clear();
         adapter.removeAllTestBlockEntities(plan.spec().dimension());
         checkpointTrigger.accept(CheckpointPhase.FINAL_CLEANUP, currentIteration);
         stateMachine.transitionTo(ExperimentState.COMPLETED, "Block entity experiment completed successfully");
