@@ -43,7 +43,11 @@ jobs:
           cp "$JAR" server/mods/
           INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
           curl -fsSL -o server/fabric-server-launch.jar "https://meta.fabricmc.net/v2/versions/loader/$MC_VERSION/$LOADER/$INSTALLER/server/jar"
-          curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
+          # The GitHub release asset is the full Fabric API jar admins install (with every
+          # module nested); the Maven artifact of this old version loads without them.
+          FAPI_URL_VER=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$FAPI")
+          curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://github.com/FabricMC/fabric/releases/download/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
+          unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
           echo "eula=true" > server/eula.txt
           printf 'online-mode=false\nlevel-type=flat\n' > server/server.properties
       - name: Boot and run /hh commands
