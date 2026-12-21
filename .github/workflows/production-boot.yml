@@ -20,8 +20,16 @@ env:
 
 jobs:
   boot:
+    name: Boot on Java ${{ matrix.runtime }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # 17 is the oldest Java this jar targets (java_version in gradle.properties)
+        # and what most servers on this Minecraft version run. 1.2.2 required
+        # JAVA_21 in its mixin config and crashed on 17.
+        runtime: ["17", "21"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -50,12 +58,17 @@ jobs:
           unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
           echo "eula=true" > server/eula.txt
           printf 'online-mode=false\nlevel-type=flat\n' > server/server.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.runtime }}
       - name: Boot and run /hh commands
         working-directory: server
         run: |
           set -uo pipefail
           mkfifo console
           exec 3<>console
+          java -version
           java -Xms1G -Xmx2G -jar fabric-server-launch.jar nogui <&3 > server.log 2>&1 &
           PID=$!
           ok=1
@@ -80,6 +93,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-boot-1.16.5
+          name: production-boot-1.16.5-java${{ matrix.runtime }}
           path: server/server.log
           if-no-files-found: ignore
