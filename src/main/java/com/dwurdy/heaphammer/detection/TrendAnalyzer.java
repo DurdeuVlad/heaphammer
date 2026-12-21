@@ -102,7 +102,7 @@ public class TrendAnalyzer {
         if (plateau) {
             double confidence = 0.92;
             String rationale = String.format(Locale.ROOT,
-                    "PASS (PLATEAU): Bounded warming pattern detected; early growth plateaued into stable retention (net delta = +%.2f MB).",
+                    "PASS (PLATEAU): Bounded warming pattern detected; early growth plateaued into stable retention (net delta = %+.2f MB).",
                     netDeltaMb);
             return new DetectionResult(
                     DetectionClassification.PASS,
@@ -121,7 +121,7 @@ public class TrendAnalyzer {
             }
 
             String rationale = String.format(Locale.ROOT,
-                    "SUSPICIOUS: Monotonic retained heap growth detected (+%.2f MB/cycle, R² = %.2f, net delta = +%.2f MB).",
+                    "SUSPICIOUS: Monotonic retained heap growth detected (%+.2f MB/cycle, R² = %.2f, net delta = %+.2f MB).",
                     slopeMb, rSquared, netDeltaMb);
             return new DetectionResult(
                     DetectionClassification.SUSPICIOUS,

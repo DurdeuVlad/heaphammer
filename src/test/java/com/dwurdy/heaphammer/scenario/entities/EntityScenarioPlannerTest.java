@@ -135,4 +135,60 @@ class EntityScenarioPlannerTest {
         assertTrue(plan.entityOperations().stream().allMatch(operation ->
                 operation.profile() == EntityWorkloadProfile.PERSISTENT));
     }
+
+    @Test
+    @DisplayName("Spawn positions use the surface sentinel instead of a fixed y=64")
+    void testSpawnsUseSurfaceSentinel() {
+        ExperimentSpec spec = ExperimentSpec.builder()
+                .scenarioId(ScenarioId.ENTITIES)
+                .iterations(2)
+                .batchSize(6)
+                .build();
+        ExperimentPlan plan = new EntityScenarioPlanner().plan(spec, TEST_ENTITY_TYPES);
+        assertFalse(plan.entityOperations().isEmpty());
+        for (ResolvedEntityOperation op : plan.entityOperations()) {
+            assertTrue(op.usesSurfaceY(), "Every operation must resolve its Y from the terrain, got y=" + op.y());
+        }
+    }
+
+    @Test
+    @DisplayName("Boss mobs are never sampled even when the registry offers them")
+    void testBossesAreExcluded() {
+        List<String> registry = List.of(
+                "minecraft:ender_dragon", "minecraft:wither", "minecraft:cow", "minecraft:zombie");
+        ExperimentSpec spec = ExperimentSpec.builder()
+                .scenarioId(ScenarioId.ENTITIES)
+                .seed(7L)
+                .iterations(5)
+                .batchSize(20)
+                .build();
+        ExperimentPlan plan = new EntityScenarioPlanner().plan(spec, registry);
+        for (ResolvedEntityOperation op : plan.entityOperations()) {
+            if (ResolvedEntityOperation.ACTION_SPAWN.equals(op.action())) {
+                assertNotEquals("minecraft:ender_dragon", op.entityTypeId());
+                assertNotEquals("minecraft:wither", op.entityTypeId());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Spawn points stay inside --radius around --center")
+    void testSpawnsStayInsideRadius() {
+        ExperimentSpec spec = ExperimentSpec.builder()
+                .scenarioId(ScenarioId.ENTITIES)
+                .center(500, -300)
+                .radius(10)
+                .iterations(3)
+                .batchSize(30)
+                .build();
+        ExperimentPlan plan = new EntityScenarioPlanner().plan(spec, TEST_ENTITY_TYPES);
+        for (ResolvedEntityOperation op : plan.entityOperations()) {
+            if (ResolvedEntityOperation.ACTION_SPAWN.equals(op.action())) {
+                double dx = op.x() - 500;
+                double dz = op.z() + 300;
+                assertTrue(Math.sqrt(dx * dx + dz * dz) <= 10.0 + 1e-9,
+                        "Spawn at " + op.x() + "," + op.z() + " is outside the radius");
+            }
+        }
+    }
 }

@@ -176,4 +176,44 @@ class TrendAnalyzerTest {
         );
         return new Checkpoint(phase, iteration, System.currentTimeMillis(), sample, cleanupValid);
     }
+
+    @Test
+    @DisplayName("Plateau rationale prints a negative net delta as -X, not +-X")
+    void testNegativeNetDeltaIsFormattedWithOneSign() {
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(0).iterations(6).build();
+        List<Checkpoint> checkpoints = new ArrayList<>();
+
+        long mb = 1024L * 1024;
+        // Baseline taken on a fuller heap than every post-cleanup sample (GC ran during the run).
+        checkpoints.add(createCheckpoint(CheckpointPhase.BASELINE, 0, 600 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 0, 100 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 1, 115 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 2, 130 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 3, 130 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 4, 130 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 5, 130 * mb, true));
+
+        DetectionResult result = new TrendAnalyzer().analyze(spec, checkpoints);
+
+        assertTrue(result.plateauDetected());
+        assertFalse(result.rationale().contains("+-"), result.rationale());
+        assertTrue(result.rationale().contains("net delta = -470.00 MB"), result.rationale());
+    }
+
+    @Test
+    @DisplayName("Positive deltas keep their explicit plus sign")
+    void testPositiveNetDeltaKeepsPlusSign() {
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(1).iterations(5).build();
+        List<Checkpoint> checkpoints = new ArrayList<>();
+        long baseHeap = 100L * 1024 * 1024;
+        checkpoints.add(createCheckpoint(CheckpointPhase.BASELINE, 0, baseHeap, true));
+        for (int i = 0; i <= 5; i++) {
+            long heap = baseHeap + (i * 10L * 1024 * 1024);
+            checkpoints.add(createCheckpoint(i == 0 ? CheckpointPhase.WARMUP : CheckpointPhase.ITERATION_CLEANUP, i, heap, true));
+        }
+        DetectionResult result = new TrendAnalyzer().analyze(spec, checkpoints);
+        assertEquals(DetectionClassification.SUSPICIOUS, result.classification());
+        assertTrue(result.rationale().contains("(+10.00 MB/cycle"), result.rationale());
+        assertTrue(result.rationale().contains("net delta = +50.00 MB"), result.rationale());
+    }
 }
