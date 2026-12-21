@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.3] - 2026-12-21
+
+### Fixed
+- **Fabric 1.16.5, 1.18.2 and 1.20.1 crashed at startup on Java 17** (`Error parsing or using Mixin config heaphammer.mixins.json`) in 1.2.2 and earlier: both mixin configs requested `JAVA_21` while the jars target Java 17 (`java_version=17`). They now request `JAVA_17`, and `production-boot.yml` on those branches boots the release jar on Java 17 and 21 (#177, #178, #179). Found by the Diagnostics Pack CI.
+
+---
+
 ## [1.2.2] - 2026-12-21
 
 ### Fixed
