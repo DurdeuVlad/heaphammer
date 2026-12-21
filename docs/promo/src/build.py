@@ -48,6 +48,33 @@ tri=f'''<div class="grid" style="grid-template-columns:1fr auto 1fr auto 1.25fr;
 <div style="align-self:center;font-size:70px;color:var(--accent)">→</div>
 <div class="box"><div class="bt">3. Diff the runs</div><div class="mono" style="font-size:25px;line-height:1.6;margin-top:14px;color:var(--fg)">/hh report diff run-01 run-02<br><span style="color:var(--muted)">Retained slope</span> +0.24 → +10.56<br><span style="color:var(--muted)">Net delta</span> +1.20 → +54.00 MB<br><span style="color:#ff5a3c">PASS → SUSPICIOUS (CHANGED)</span></div></div></div>'''
 jobs.append((*info_card(BRAND,"Modpack triage","Pin the leak on one mod",tri),O+'g-triage.png'))
-for lab in ["Features","How it works","Workloads","Commands","Supported versions","FAQ"]:
-    jobs.append((*strip(BRAND,lab),O+f'strip-{lab.lower().replace(" ","-")}.png'))
-render_all(jobs)
+
+D={}
+D['verdicts'],D['pipeline'],D['workloads'],D['versions'],D['safety'],D['triage']=[j[:3] for j in jobs]
+R='/tmp/repos/heaphammer/docs/promo/capture/raw/'; C='/tmp/promo/heaphammer/crops/'
+F=lambda *a,**k: feature_card(BRAND,*a,**k)
+ART='/tmp/repos/heaphammer/assets/heaphammer_banner.png'
+cards=[
+ ('01-title',title_card(BRAND,ART)),
+ ('02-suspicious',F(C+'hh_report_suspicious.png',"Catch a leak in about a minute","A real run with a leaking test mod: SUSPICIOUS, +266 MB per cycle, R² 0.94, in 62 seconds. The replay line reruns it exactly.")),
+ ('03-verdicts',D['verdicts']),
+ ('04-pipeline',D['pipeline']),
+ ('05-workloads',D['workloads']),
+ ('06-entities',F(R+'hh_entities_swarm.png',"Mob farm swarms on demand","/hh run entities spawns seeded batches of mobs, runs them for a set time, discards them and checks what memory stays behind.",focus="center 60%")),
+ ('07-blockentities',F(R+'hh_blockentities.png',"Machines placed and broken","/hh run blockentities places block entities, ticks them and removes them, cycle after cycle.",zoom=1.3,focus="40% 80%")),
+ ('08-triage',D['triage']),
+ ('09-diff',F(C+'hh_diff.png',"Prove which change caused it","/hh report diff compares two runs: same environment, PASS to SUSPICIOUS, +621 MB per cycle more.")),
+ ('10-histogram',F(C+'hh_histogram.png',"See what fills the heap","/hh diagnostics histogram lists the top classes by size. /hh diagnostics heapdump writes an .hprof for MAT or JProfiler.")),
+ ('11-doctor',F(C+'hh_doctor.png',"Check the server first","/hh doctor shows readiness, loaded chunks and any test tickets HeapHammer still holds.")),
+ ('12-status',F(C+'hh_status.png',"Watch every run live","/hh status shows the experiment, its phase, the iteration and the tickets it holds right now.")),
+ ('13-safety',D['safety']),
+ ('14-ceiling',F(C+'hh_ceiling.png',"Refuses runs that are too big","Oversized runs are rejected, and the message names the config key to raise.")),
+ ('15-config',F(C+'hh_config.png',"Limits you control","/hh config show lists every ceiling, the tick budget and the memory circuit breaker. Edit the JSON, then /hh config reload.")),
+ ('16-commands',F(C+'hh_tabcomplete.png',"Every command tab-completes","Operator level 2 by default, with LuckPerms and Fabric Permissions API nodes for each command group.")),
+ ('17-versions',D['versions']),
+]
+O2='/tmp/promo/heaphammer/gallery/'
+import shutil; shutil.rmtree(O2,ignore_errors=True)
+J=[(*c,O2+f'gallery-{k}.png') for k,c in cards]
+J.append((*header_banner(BRAND,ART),O2+'banner.png'))
+render_all(J)
