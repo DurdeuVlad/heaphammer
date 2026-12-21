@@ -26,7 +26,7 @@ public class EntityScenarioPlanner {
      * boss mobs that rewrite the world or broadcast boss bars to every player (the 1.2.1
      * capture run spawned an ender dragon and saw a clean run turn SUSPICIOUS).
      */
-    static final Set<String> EXCLUDED_TYPES = Set.of(
+    static final Set<String> EXCLUDED_TYPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "minecraft:ender_dragon",
             "minecraft:wither",
             // Slimes and magma cubes split into new, untracked entities when they die during a
@@ -35,7 +35,7 @@ public class EntityScenarioPlanner {
             "minecraft:magma_cube",
             // Tadpoles dry out on land and turn into frogs: both leave untracked entities.
             "minecraft:tadpole"
-    );
+    )));
 
     public ExperimentPlan plan(ExperimentSpec spec, List<String> availableEntityTypes) {
         return plan(ExperimentId.generate(), spec, availableEntityTypes);
