@@ -43,4 +43,29 @@ class JvmMetricsCollectorTest {
 
         assertEquals(2, service.getCheckpoints().size());
     }
+
+    @Test
+    @DisplayName("explicit GC runs before the heap is sampled, so the checkpoint sees the collected heap")
+    void testExplicitGcRunsBeforeSample() {
+        MockPlatformAdapter mockPlatform = new MockPlatformAdapter();
+        long[] heap = {900L};
+        int[] gcCalls = {0};
+        JvmMetricsCollector jvmMetrics = new JvmMetricsCollector(() -> heap[0]) {
+            @Override
+            public void requestFullGc() {
+                gcCalls[0]++;
+                heap[0] = 100L;
+            }
+        };
+        CheckpointService service = new CheckpointService(jvmMetrics,
+                new MinecraftMetricsCollector(mockPlatform), new CleanupValidator(mockPlatform));
+
+        Checkpoint withoutGc = service.recordCheckpoint(CheckpointPhase.BASELINE, 0, "minecraft:overworld", false);
+        assertEquals(900L, withoutGc.metrics().heapUsedBytes());
+        assertEquals(0, gcCalls[0], "no GC unless the run asks for it");
+
+        Checkpoint withGc = service.recordCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 1, "minecraft:overworld", true);
+        assertEquals(1, gcCalls[0]);
+        assertEquals(100L, withGc.metrics().heapUsedBytes(), "sample must be taken after the GC");
+    }
 }

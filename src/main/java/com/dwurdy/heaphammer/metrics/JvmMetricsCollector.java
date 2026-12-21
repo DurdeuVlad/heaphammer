@@ -32,6 +32,14 @@ public class JvmMetricsCollector {
         this.heapUsedSupplier = heapUsedSupplier;
     }
 
+    /**
+     * Requests a full collection so the next heap sample shows retained memory, not garbage
+     * that simply has not been collected yet. Used only when a run sets --explicit-gc=true.
+     */
+    public void requestFullGc() {
+        System.gc();
+    }
+
     public long getHeapUsedBytes() {
         if (heapUsedSupplier != null) {
             return heapUsedSupplier.getAsLong();
