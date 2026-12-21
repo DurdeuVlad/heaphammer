@@ -18,6 +18,9 @@ public class TrendAnalyzer {
     // Default minimum R² for high confidence linearity
     public static final double DEFAULT_MIN_R_SQUARED = 0.70;
 
+    /** Fewest post-warmup cleanup checkpoints a growth verdict may rest on; three points fit almost any line. */
+    public static final int MIN_POINTS_FOR_GROWTH_VERDICT = 4;
+
     private final double slopeThresholdBytes;
     private final double minRSquared;
 
@@ -111,6 +114,18 @@ public class TrendAnalyzer {
         }
 
         // 6. Evaluate thresholds and classify
+        if (slope > slopeThresholdBytes && rSquared >= minRSquared && netDeltaBytes > 0
+                && n < MIN_POINTS_FOR_GROWTH_VERDICT) {
+            return new DetectionResult(
+                    DetectionClassification.INCONCLUSIVE,
+                    0.50, slope, rSquared, netDeltaBytes, false,
+                    String.format(Locale.ROOT,
+                            "INCONCLUSIVE: Growth seen (%+.2f MB/cycle, R² = %.2f, net delta = %+.2f MB) but only %d cleanup checkpoints; "
+                                    + "run at least %d measured iterations for a trend verdict.",
+                            slopeMb, rSquared, netDeltaMb, n, MIN_POINTS_FOR_GROWTH_VERDICT)
+            );
+        }
+
         if (slope > slopeThresholdBytes && rSquared >= minRSquared && netDeltaBytes > 0) {
             // Statistical confidence scoring
             double confidence;
@@ -129,7 +144,9 @@ public class TrendAnalyzer {
             );
         }
 
-        if (slope <= slopeThresholdBytes * 0.4 || netDeltaBytes <= 0) {
+        // A shrinking end state only counts as stable when the per-cycle trend is not itself
+        // steep growth: a large positive slope with a negative net delta is noise, not a pass.
+        if (slope <= slopeThresholdBytes * 0.4 || (netDeltaBytes <= 0 && slope <= slopeThresholdBytes)) {
             double confidence = 0.90;
             String rationale = String.format(Locale.ROOT,
                     "PASS: Retained heap stable across cycles (slope = %.2f MB/cycle, net delta = %.2f MB).",

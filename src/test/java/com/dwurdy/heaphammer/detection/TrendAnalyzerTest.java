@@ -216,4 +216,41 @@ class TrendAnalyzerTest {
         assertTrue(result.rationale().contains("(+10.00 MB/cycle"), result.rationale());
         assertTrue(result.rationale().contains("net delta = +50.00 MB"), result.rationale());
     }
+
+    @Test
+    @DisplayName("Steep growth over only three cleanup checkpoints is INCONCLUSIVE, not SUSPICIOUS")
+    void testThreePointsAreTooFewForGrowthVerdict() {
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(0).iterations(3).build();
+        List<Checkpoint> checkpoints = new ArrayList<>();
+        long mb = 1024L * 1024;
+        checkpoints.add(createCheckpoint(CheckpointPhase.BASELINE, 0, 100 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 0, 110 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 1, 150 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 2, 160 * mb, true));
+
+        DetectionResult result = new TrendAnalyzer().analyze(spec, checkpoints);
+
+        assertEquals(DetectionClassification.INCONCLUSIVE, result.classification(), result.rationale());
+        assertTrue(result.rationale().contains("only 3 cleanup checkpoints"), result.rationale());
+    }
+
+    @Test
+    @DisplayName("A steep positive slope is never reported as a stable PASS just because net delta is negative")
+    void testSteepSlopeWithNegativeNetDeltaIsNotPass() {
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(0).iterations(5).build();
+        List<Checkpoint> checkpoints = new ArrayList<>();
+        long mb = 1024L * 1024;
+        // Baseline on a fuller heap, then noisy cleanups that climb ~30 MB per cycle.
+        checkpoints.add(createCheckpoint(CheckpointPhase.BASELINE, 0, 900 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 0, 300 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 1, 420 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 2, 310 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 3, 460 * mb, true));
+        checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 4, 400 * mb, true));
+
+        DetectionResult result = new TrendAnalyzer().analyze(spec, checkpoints);
+
+        assertTrue(result.slopeBytesPerCycle() > 5 * mb, "fixture must have a steep slope");
+        assertNotEquals(DetectionClassification.PASS, result.classification(), result.rationale());
+    }
 }

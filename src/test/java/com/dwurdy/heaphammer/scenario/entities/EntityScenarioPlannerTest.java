@@ -172,6 +172,25 @@ class EntityScenarioPlannerTest {
     }
 
     @Test
+    @DisplayName("Mobs that split or transform into untracked entities are never sampled")
+    void testSplittingAndTransformingMobsAreExcluded() {
+        List<String> registry = List.of(
+                "minecraft:slime", "minecraft:magma_cube", "minecraft:tadpole", "minecraft:cow");
+        ExperimentSpec spec = ExperimentSpec.builder()
+                .scenarioId(ScenarioId.ENTITIES)
+                .seed(11L)
+                .iterations(5)
+                .batchSize(20)
+                .build();
+        ExperimentPlan plan = new EntityScenarioPlanner().plan(spec, registry);
+        for (ResolvedEntityOperation op : plan.entityOperations()) {
+            if (ResolvedEntityOperation.ACTION_SPAWN.equals(op.action())) {
+                assertEquals("minecraft:cow", op.entityTypeId());
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Spawn points stay inside --radius around --center")
     void testSpawnsStayInsideRadius() {
         ExperimentSpec spec = ExperimentSpec.builder()

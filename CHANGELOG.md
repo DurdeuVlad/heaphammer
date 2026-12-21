@@ -19,6 +19,10 @@ Seven bugs found while capturing the CurseForge gallery on a Fabric 1.21.1 clien
 - **`/hh help` was incomplete**: it now lists every registered command, including `report diff`, `diagnostics histogram`, `config show` and `blockentities`. A unit test fails if a new top-level command is missing from help.
 - **Rationale printed `+-436.50 MB`** for negative deltas. Signs are now formatted once (`%+.2f`).
 
+Found while re-checking those fixes in game:
+- **Slimes, magma cubes and tadpoles left entities behind**: other pool mobs killed slimes during the hold and the split children were never tracked, and tadpoles dry out on land. These types are no longer sampled. Water-only mobs (spawn placement `IN_WATER`: fish, squid, dolphins, guardians) are left out too, since they suffocated on land and their drops were untracked.
+- **Verdicts flipped between identical runs**: a run with a +96 MB/cycle slope was reported as a stable PASS because its final heap was below the baseline, and three cleanup checkpoints were enough for SUSPICIOUS. PASS now requires a flat slope, and a growth verdict needs at least 4 cleanup checkpoints (otherwise INCONCLUSIVE with a hint to run more iterations).
+
 ---
 
 ## [1.1.1] - 2026-09-30

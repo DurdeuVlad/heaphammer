@@ -16,6 +16,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.Block;
@@ -192,8 +194,11 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
             // may place". This drops projectiles, dropped items, vehicles, lightning, primed TNT,
             // falling blocks and display entities, which either remove themselves, alter the
             // world, or are not the churn this workload measures.
+            // Water-only mobs are left out too: placed on land they suffocate during the hold,
+            // and their death drops are entities HeapHammer never tracked.
             if (type != null && type.canSummon() && type != EntityType.PLAYER
-                    && SpawnEggItem.byId(type) != null) {
+                    && SpawnEggItem.byId(type) != null
+                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER) {
                 types.add(key.toString());
             }
         }

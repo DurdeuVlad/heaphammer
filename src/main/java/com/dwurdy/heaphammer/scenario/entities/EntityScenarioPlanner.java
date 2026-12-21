@@ -28,7 +28,13 @@ public class EntityScenarioPlanner {
      */
     static final Set<String> EXCLUDED_TYPES = Set.of(
             "minecraft:ender_dragon",
-            "minecraft:wither"
+            "minecraft:wither",
+            // Slimes and magma cubes split into new, untracked entities when they die during a
+            // hold (other pool mobs attack them), so cleanup would leave the children behind.
+            "minecraft:slime",
+            "minecraft:magma_cube",
+            // Tadpoles dry out on land and turn into frogs: both leave untracked entities.
+            "minecraft:tadpole"
     );
 
     public ExperimentPlan plan(ExperimentSpec spec, List<String> availableEntityTypes) {
