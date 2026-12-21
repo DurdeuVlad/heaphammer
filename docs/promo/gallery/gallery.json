@@ -1,0 +1,52 @@
+[
+ {
+  "file": "01-entities.jpg",
+  "title": "Mob farm swarms on demand",
+  "description": "/hh run entities spawns seeded batches of mobs, runs them for a set time, discards them and checks what memory stays behind."
+ },
+ {
+  "file": "02-blockentities.jpg",
+  "title": "Machines placed and broken",
+  "description": "/hh run blockentities places block entities, ticks them and removes them, cycle after cycle."
+ },
+ {
+  "file": "03-suspicious.jpg",
+  "title": "Catch a leak in about a minute",
+  "description": "A real run with a leaking test mod: SUSPICIOUS, +266 MB per cycle, R² 0.94, in 62 seconds. The replay line reruns it exactly."
+ },
+ {
+  "file": "04-diff.jpg",
+  "title": "Prove which change caused it",
+  "description": "/hh report diff compares two runs: same environment, PASS to SUSPICIOUS, +621 MB per cycle more."
+ },
+ {
+  "file": "05-histogram.jpg",
+  "title": "See what fills the heap",
+  "description": "/hh diagnostics histogram lists the top classes by size. /hh diagnostics heapdump writes an .hprof for MAT or JProfiler."
+ },
+ {
+  "file": "06-doctor.jpg",
+  "title": "Check the server first",
+  "description": "/hh doctor shows readiness, loaded chunks and any test tickets HeapHammer still holds."
+ },
+ {
+  "file": "07-status.jpg",
+  "title": "Watch every run live",
+  "description": "/hh status shows the experiment, its phase, the iteration and the tickets it holds right now."
+ },
+ {
+  "file": "08-ceiling.jpg",
+  "title": "Refuses runs that are too big",
+  "description": "Oversized runs are rejected, and the message names the config key to raise."
+ },
+ {
+  "file": "09-config.jpg",
+  "title": "Limits you control",
+  "description": "/hh config show lists every ceiling, the tick budget and the memory circuit breaker. Edit the JSON, then /hh config reload."
+ },
+ {
+  "file": "10-commands.jpg",
+  "title": "Every command tab-completes",
+  "description": "Operator level 2 by default, with LuckPerms and Fabric Permissions API nodes for each command group."
+ }
+]
