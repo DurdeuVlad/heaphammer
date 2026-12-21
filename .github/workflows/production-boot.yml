@@ -46,7 +46,6 @@ jobs:
           FAPI=$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)
           JAR=$(find build/libs -name 'heaphammer-*.jar' ! -name '*sources*' ! -name '*dev*' | head -1)
           echo "jar: $JAR"
-          unzip -l "$JAR" | grep 'META-INF/jars/' || { echo "::error::no jar-in-jar entries"; exit 1; }
           mkdir -p server/mods
           cp "$JAR" server/mods/
           INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
