@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.2.2] - 2026-12-21
+
 ### Fixed
+- **Fabric 1.16.5 crashed on startup** with `NoClassDefFoundError: org/slf4j/LoggerFactory` since 1.0.0: Minecraft 1.16.5 ships no slf4j. The 1.16.5 jar now bundles slf4j-api 1.7.36 and log4j-slf4j-impl 2.8.1 (jar-in-jar), and `ver/1.16.5` gained a production boot CI job (#169).
+
 Seven bugs found while capturing the CurseForge gallery on a Fabric 1.21.1 client with HeapHammer 1.2.1:
 - **Runs stuck in CLEANING_UP**: the entity, block entity and chunk executors re-armed the hold after every REMOVE/RELEASE, so one iteration took `batch x hold` ticks instead of `hold`. The hold now runs once per iteration.
 - **Entities and block entities always at y=64**: they floated above superflat worlds and were buried in terrain elsewhere. Plans now carry a surface sentinel that the executor resolves to the `MOTION_BLOCKING_NO_LEAVES` heightmap at run time (`PlatformAdapter#getSurfaceY`). Plans saved by older versions keep their explicit y.
