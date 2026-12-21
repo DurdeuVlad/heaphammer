@@ -28,7 +28,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.Block;
@@ -233,7 +232,7 @@ public class FabricPlatformAdapter implements PlatformAdapter {
             // and their death drops are entities HeapHammer never tracked.
             if (type != null && type.canSummon() && type != EntityType.PLAYER
                     && SpawnEggItem.byId(type) != null
-                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER) {
+                    && SpawnPlacements.getPlacementType(type) != SpawnPlacements.Type.IN_WATER) {
                 types.add(key.toString());
             }
         }
