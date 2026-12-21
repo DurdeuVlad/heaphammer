@@ -62,6 +62,13 @@ public class CheckpointService {
         CleanupResult cleanupResult = cleanupValidator.validate(dimension);
         boolean cleanupValid = cleanupResult.isClean();
 
+        // The GC must finish before the heap is sampled. Requesting it afterwards (only in the
+        // async diagnostic capture) left large heaps uncollected for whole runs, so every run
+        // looked like monotonic growth and --explicit-gc=true had no effect on the verdict.
+        if (explicitGc) {
+            jvmMetrics.requestFullGc();
+        }
+
         MetricSample sample = new MetricSample(
                 System.currentTimeMillis(),
                 0L,
@@ -86,7 +93,7 @@ public class CheckpointService {
         checkpoints.add(checkpoint);
         long generation = runGeneration.get();
         CompletableFuture<DiagnosticCaptureService.CaptureResult> capture = diagnosticCaptureService
-                .capture(phase, explicitGc);
+                .capture(phase, false); // heap already collected above when explicitGc is set
         if (diagnosticCaptureService.isEnabled()) {
             int checkpointIndex = checkpoints.size() - 1;
             pendingCaptures.add(capture);
