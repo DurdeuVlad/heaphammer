@@ -37,7 +37,16 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	implementation "com.google.code.gson:gson:2.11.0"
-	implementation "org.slf4j:slf4j-api:2.0.13"
+
+	// The Minecraft 1.16.5 server classpath has no slf4j (only Log4j 2.8.1), so a
+	// plain `implementation` dependency compiles but crashes production servers with
+	// NoClassDefFoundError: org/slf4j/LoggerFactory. Bundle slf4j-api 1.7 and Log4j's
+	// matching 1.7 binding as jar-in-jar so HeapHammer logs go to the server's Log4j
+	// log. slf4j 1.7 because log4j-slf4j-impl 2.8.1 implements the 1.7 binding API;
+	// HeapHammer only uses Logger/LoggerFactory, which 1.7 has.
+	implementation "org.slf4j:slf4j-api:1.7.36"
+	include "org.slf4j:slf4j-api:1.7.36"
+	include("org.apache.logging.log4j:log4j-slf4j-impl:2.8.1") { transitive = false }
 
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"

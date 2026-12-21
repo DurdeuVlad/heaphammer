@@ -1,0 +1,81 @@
+name: Production server boot (1.16.5)
+
+# The live-server matrix runs HeapHammer through Loom's dev classpath, where every
+# `implementation` dependency is present. That hid the missing slf4j on 1.16.5
+# from 1.0.0 to 1.2.1. This job boots the *remapped release jar* on a plain
+# Fabric dedicated server with only Fabric API beside it, exactly as an admin
+# would, and runs a few /hh commands from the console.
+on:
+  push:
+    branches: ['ver/1.16.5']
+  pull_request:
+    branches: ['ver/1.16.5']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MC_VERSION: "1.16.5"
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build release jar
+        run: chmod +x gradlew && ./gradlew remapJar --no-daemon
+      - name: Assemble a production server
+        run: |
+          set -euo pipefail
+          LOADER=$(grep '^loader_version=' gradle.properties | cut -d= -f2)
+          FAPI=$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)
+          JAR=$(find build/libs -name 'heaphammer-*.jar' ! -name '*sources*' ! -name '*dev*' | head -1)
+          echo "jar: $JAR"
+          unzip -l "$JAR" | grep 'META-INF/jars/' || { echo "::error::no jar-in-jar entries"; exit 1; }
+          mkdir -p server/mods
+          cp "$JAR" server/mods/
+          INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
+          curl -fsSL -o server/fabric-server-launch.jar "https://meta.fabricmc.net/v2/versions/loader/$MC_VERSION/$LOADER/$INSTALLER/server/jar"
+          curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI/fabric-api-$FAPI.jar"
+          echo "eula=true" > server/eula.txt
+          printf 'online-mode=false\nlevel-type=flat\n' > server/server.properties
+      - name: Boot and run /hh commands
+        working-directory: server
+        run: |
+          set -uo pipefail
+          mkfifo console
+          exec 3<>console
+          java -Xms1G -Xmx2G -jar fabric-server-launch.jar nogui <&3 > server.log 2>&1 &
+          PID=$!
+          ok=1
+          for _ in $(seq 600); do
+            if grep -q 'Done (' server.log; then ok=0; break; fi
+            kill -0 $PID 2>/dev/null || break
+            sleep 1
+          done
+          if [ $ok -eq 0 ]; then
+            for c in "hh version" "hh doctor" "hh status"; do echo "$c" >&3; sleep 3; done
+            echo stop >&3
+            wait $PID
+          else
+            kill $PID 2>/dev/null || true
+          fi
+          cat server.log
+          [ $ok -eq 0 ] || { echo "::error::server did not reach Done"; exit 1; }
+          grep -q 'Initializing HeapHammer' server.log || { echo "::error::HeapHammer's slf4j log line did not reach the server log"; exit 1; }
+          if grep -E '(NoClassDefFoundError|ClassNotFoundException|NoSuchMethodError|NoSuchFieldError).*(slf4j|gson|heaphammer)|Exception in server tick|Unknown or incomplete command' server.log; then
+            echo "::error::errors in server log"; exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-boot-1.16.5
+          path: server/server.log
+          if-no-files-found: ignore
