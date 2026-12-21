@@ -62,7 +62,7 @@ public class BlockEntityScenarioPlanner {
                 int offsetZ = (b / 8) * 2;
                 int x = spec.centerX() + offsetX;
                 int z = spec.centerZ() + offsetZ;
-                int y = 64;
+                int y = ResolvedBlockEntityOperation.SURFACE_Y;
 
                 ResolvedBlockEntityOperation op = new ResolvedBlockEntityOperation(
                         iter,

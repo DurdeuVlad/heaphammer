@@ -34,6 +34,10 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
     private int settleTicksRemaining = 0;
     private boolean waitingForHold = false;
     private boolean waitingForSettle = false;
+    // The hold phase runs once per iteration, between the last SPAWN/PLACE and the first REMOVE.
+    // Without this flag every REMOVE re-armed the hold, so the run sat in CLEANING_UP/HOLDING
+    // for holdTicks per removed object (bug found in the 1.2.1 capture run).
+    private boolean holdCompletedForIteration = false;
     private boolean baselineRecorded = false;
 
     public EntityScenarioExecutor(
@@ -119,6 +123,7 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
                 checkpointTrigger.accept(isWarmup ? CheckpointPhase.WARMUP : CheckpointPhase.ITERATION_CLEANUP, currentIteration);
 
                 currentIteration++;
+                holdCompletedForIteration = false;
                 if (currentIteration >= plan.spec().iterations()) {
                     completeExperiment();
                     return;
@@ -141,13 +146,14 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
 
             if (ResolvedEntityOperation.ACTION_SPAWN.equals(op.action())) {
                 UUID uuid;
+                double y = resolveY(op);
                 if (op.profile() == EntityWorkloadProfile.TRANSIENT) {
-                    uuid = adapter.spawnEntity(op.dimension(), op.entityTypeId(), op.x(), op.y(), op.z());
+                    uuid = adapter.spawnEntity(op.dimension(), op.entityTypeId(), op.x(), y, op.z());
                 } else {
                     com.dwurdy.heaphammer.platform.EntityLifecyclePort port = adapter.getEntityLifecyclePort()
                             .orElseThrow(() -> new IllegalStateException(
                                     "Entity profile " + op.profile() + " is unsupported by this platform"));
-                    uuid = port.spawn(op.dimension(), op.entityTypeId(), op.x(), op.y(), op.z(), op.profile());
+                    uuid = port.spawn(op.dimension(), op.entityTypeId(), op.x(), y, op.z(), op.profile());
                 }
                 if (uuid != null) {
                     activeEntityUuids.add(uuid);
@@ -175,8 +181,9 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
                     ops.get(currentOperationIndex).iteration() == currentIteration &&
                     ResolvedEntityOperation.ACTION_REMOVE.equals(ops.get(currentOperationIndex).action());
 
-            if (nextIsRemove && !waitingForHold) {
+            if (nextIsRemove && !waitingForHold && !holdCompletedForIteration) {
                 waitingForHold = true;
+                holdCompletedForIteration = true;
                 holdTicksRemaining = plan.spec().holdTicks();
                 stateMachine.transitionTo(ExperimentState.HOLDING, "Holding entities for " + holdTicksRemaining + " ticks");
                 return;
@@ -202,6 +209,16 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
         adapter.getEntityLifecyclePort().ifPresent(com.dwurdy.heaphammer.platform.EntityLifecyclePort::cleanupTestEntities);
         stateMachine.transitionTo(ExperimentState.ABORTED, "Aborted: " + reason);
         completionCallback.accept(ExperimentState.ABORTED);
+    }
+
+    /** Resolves a surface sentinel Y to the terrain height at the operation's block column. */
+    private double resolveY(ResolvedEntityOperation op) {
+        if (!op.usesSurfaceY()) {
+            return op.y();
+        }
+        int blockX = (int) Math.floor(op.x());
+        int blockZ = (int) Math.floor(op.z());
+        return adapter.getSurfaceY(op.dimension(), blockX, blockZ);
     }
 
     private void completeExperiment() {

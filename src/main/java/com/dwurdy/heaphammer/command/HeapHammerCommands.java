@@ -280,23 +280,7 @@ public class HeapHammerCommands {
     }
 
     private int cmdHelp(CommandContext<CommandSourceStack> ctx) {
-        ctx.getSource().sendSuccess(() -> Component.literal(
-                "--- HeapHammer Commands ---\n" +
-                "/hh plan chunks [flags]   - Compute deterministic workload plan\n" +
-                "/hh run chunks [flags]    - Execute chunk churn experiment\n" +
-                "/hh plan|run entities [flags] - Entity churn; --profile=persistent|unticked_ring\n" +
-                "/hh plan|run players [flags] - Real player lifecycle; --logins-per-cycle=N --cohort=true --actions=join,lookat,quit\n" +
-                "/hh compare <run-a> <run-b> - Compare two evidence-backed reports\n" +
-                "/hh capabilities          - Show supported and unsupported platform features\n" +
-                "/hh status                - Show active experiment progress\n" +
-                "/hh stop                  - Abort and release all tickets\n" +
-                "/hh cleanup               - Purge any remaining tickets\n" +
-                "/hh metrics               - Display instant JVM/world metrics\n" +
-                "/hh doctor                - Check server health & safety\n" +
-                "/hh replay <run-id|last>  - Replay exact resolved operations\n" +
-                "/hh rerun <run-id|last>   - Rerun from original spec & seed\n" +
-                "/hh report list|show <id> - Inspect previous test reports"
-        ).withStyle(ChatFormatting.YELLOW), false);
+        ctx.getSource().sendSuccess(() -> Component.literal(HelpText.overview()).withStyle(ChatFormatting.YELLOW), false);
         return 1;
     }
 
@@ -503,23 +487,12 @@ public class HeapHammerCommands {
         return 1;
     }
 
-    private ExperimentSpec scenarioSpec(ExperimentSpec baseSpec, ScenarioId scenarioId, int centerX, int centerZ, int radius) {
-        return baseSpec.toBuilder()
-                .scenarioId(scenarioId)
-                .center(centerX, centerZ)
-                .radius(radius)
-                .build();
-    }
-
     private int cmdPlanPlayers(CommandContext<CommandSourceStack> ctx, String flagsString) {
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
         String[] rawTokens = flagsString.isBlank() ? new String[0] : flagsString.split("\\s+");
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.PLAYERS,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius());
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.PLAYERS,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
             ExperimentPlan plan = playerPlanner.plan(spec);
             Path path = planStorage.savePlan(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
@@ -548,13 +521,10 @@ public class HeapHammerCommands {
             return 0;
         }
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
         String[] rawTokens = flagsString.isBlank() ? new String[0] : flagsString.split("\\s+");
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.PLAYERS,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius());
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.PLAYERS,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
             checkpointService.clear();
             ExperimentPlan plan = playerPlanner.plan(spec);
             planStorage.savePlan(plan);
@@ -574,8 +544,6 @@ public class HeapHammerCommands {
 
     private int cmdPlanEntities(CommandContext<CommandSourceStack> ctx, String flagsString) {
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
 
         String[] rawTokens = flagsString.trim().isEmpty() ? new String[0] : flagsString.split("\\s+");
         ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
@@ -599,9 +567,8 @@ public class HeapHammerCommands {
         List<String> available = platform.getAvailableEntityTypes();
         ExperimentPlan plan = entityPlanner.plan(spec, available);
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.ENTITIES,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius() * 4);
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.ENTITIES,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 4);
 
             List<String> available = platform.getAvailableEntityTypes();
             ExperimentPlan plan = entityPlanner.plan(spec, available);
@@ -627,8 +594,6 @@ public class HeapHammerCommands {
         }
 
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
 
         String[] rawTokens = flagsString.trim().isEmpty() ? new String[0] : flagsString.split("\\s+");
         ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
@@ -653,9 +618,8 @@ public class HeapHammerCommands {
         List<String> available = platform.getAvailableEntityTypes();
         ExperimentPlan plan = entityPlanner.plan(spec, available);
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.ENTITIES,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius() * 4);
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.ENTITIES,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 4);
 
             checkpointService.clear();
             List<String> available = platform.getAvailableEntityTypes();
@@ -676,8 +640,6 @@ public class HeapHammerCommands {
 
     private int cmdPlanBlockEntities(CommandContext<CommandSourceStack> ctx, String flagsString) {
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
 
         String[] rawTokens = flagsString.trim().isEmpty() ? new String[0] : flagsString.split("\\s+");
         ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
@@ -701,9 +663,8 @@ public class HeapHammerCommands {
         List<String> available = platform.getAvailableBlockEntityTypes();
         ExperimentPlan plan = blockEntityPlanner.plan(spec, available);
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.BLOCK_ENTITIES,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius());
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.BLOCK_ENTITIES,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
 
             List<String> available = platform.getAvailableBlockEntityTypes();
             ExperimentPlan plan = blockEntityPlanner.plan(spec, available);
@@ -729,8 +690,6 @@ public class HeapHammerCommands {
         }
 
         var pos = ctx.getSource().getPosition();
-        int chunkX = ((int) Math.floor(pos.x)) >> 4;
-        int chunkZ = ((int) Math.floor(pos.z)) >> 4;
 
         String[] rawTokens = flagsString.trim().isEmpty() ? new String[0] : flagsString.split("\\s+");
         ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
@@ -755,9 +714,8 @@ public class HeapHammerCommands {
         List<String> available = platform.getAvailableBlockEntityTypes();
         ExperimentPlan plan = blockEntityPlanner.plan(spec, available);
         try {
-            ExperimentSpec baseSpec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
-            ExperimentSpec spec = scenarioSpec(baseSpec, ScenarioId.BLOCK_ENTITIES,
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), baseSpec.radius());
+            ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.BLOCK_ENTITIES,
+                    (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
 
             checkpointService.clear();
             List<String> available = platform.getAvailableBlockEntityTypes();
