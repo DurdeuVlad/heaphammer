@@ -16,8 +16,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
@@ -38,7 +45,9 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
 
     private final Supplier<MinecraftServer> serverSupplier;
     private final Map<String, Set<UUID>> liveTestEntitiesByDimension = new ConcurrentHashMap<>();
-    private final Map<String, Set<BlockPos>> liveTestBlockEntitiesByDimension = new ConcurrentHashMap<>();
+    // Position -> block we placed there. Block is a registry singleton, so holding it is not a
+    // world reference; it lets removal skip a position whose block changed since placement.
+    private final Map<String, Map<BlockPos, Block>> liveTestBlockEntitiesByDimension = new ConcurrentHashMap<>();
     private final NeoForgePlayerLifecyclePort playerLifecyclePort;
     private final NeoForgeEntityLifecyclePort entityLifecyclePort;
     private final EventMetricsCounter eventMetrics = new EventMetricsCounter();
@@ -181,12 +190,30 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         List<String> types = new ArrayList<>();
         for (ResourceLocation key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(key);
-            if (type != null && type.canSummon() && type != EntityType.PLAYER) {
+            // Only living mobs: a spawn egg is the registry's own marker for "a mob a player
+            // may place". This drops projectiles, dropped items, vehicles, lightning, primed TNT,
+            // falling blocks and display entities, which either remove themselves, alter the
+            // world, or are not the churn this workload measures.
+            // Water-only mobs are left out too: placed on land they suffocate during the hold,
+            // and their death drops are entities HeapHammer never tracked.
+            if (type != null && type.canSummon() && type != EntityType.PLAYER
+                    && SpawnEggItem.byId(type) != null
+                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER) {
                 types.add(key.toString());
             }
         }
         Collections.sort(types);
         return types;
+    }
+
+    @Override
+    public int getSurfaceY(String dimension, int x, int z) {
+        ServerLevel level = getLevel(dimension);
+        if (level == null) return FALLBACK_SURFACE_Y;
+        // getChunk loads the chunk if needed; Level#getHeight would return the bottom of the
+        // world for an unloaded chunk.
+        ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
+        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
     }
 
     @Override
@@ -281,11 +308,21 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.get(loc);
         if (type == null) return false;
 
-        // Find a valid block state for this block entity type
+        BlockPos pos = new BlockPos(x, y, z);
+        // Never overwrite terrain or builds: only fill air or replaceable plants/fluids.
+        if (!level.getBlockState(pos).canBeReplaced()) {
+            return false;
+        }
+
+        // Find a block for this type that stays where it is put. Gravity blocks (suspicious
+        // sand/gravel) fell away from the tracked position and blocks that cannot survive
+        // there (floating signs, banners, comparators) popped off, so removal missed them and
+        // /hh stop left them behind in 1.2.1.
         BlockState validState = null;
-        for (net.minecraft.world.level.block.Block block : BuiltInRegistries.BLOCK) {
+        for (Block block : BuiltInRegistries.BLOCK) {
             BlockState defaultState = block.defaultBlockState();
-            if (type.isValid(defaultState)) {
+            if (type.isValid(defaultState) && !(block instanceof Fallable)
+                    && defaultState.canSurvive(level, pos)) {
                 validState = defaultState;
                 break;
             }
@@ -295,10 +332,9 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
             return false;
         }
 
-        BlockPos pos = new BlockPos(x, y, z);
         boolean placed = level.setBlockAndUpdate(pos, validState);
         if (placed) {
-            liveTestBlockEntitiesByDimension.computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet()).add(pos);
+            liveTestBlockEntitiesByDimension.computeIfAbsent(dimension, k -> new ConcurrentHashMap<>()).put(pos, validState.getBlock());
         }
         return placed;
     }
@@ -309,11 +345,25 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         if (level == null) return false;
 
         BlockPos pos = new BlockPos(x, y, z);
-        Set<BlockPos> set = liveTestBlockEntitiesByDimension.get(dimension);
-        if (set != null) {
-            set.remove(pos);
-        }
+        Map<BlockPos, Block> placed = liveTestBlockEntitiesByDimension.get(dimension);
+        Block expected = placed != null ? placed.remove(pos) : null;
+        return clearTestBlock(level, pos, expected);
+    }
 
+    /**
+     * Sets a test block position back to air. With a known placed block, only clears the
+     * position while that block is still there. Without one (crash-journal recovery after a
+     * restart), only clears it if it still holds a block entity.
+     */
+    private static boolean clearTestBlock(ServerLevel level, BlockPos pos, Block expected) {
+        BlockState current = level.getBlockState(pos);
+        if (current.isAir()) {
+            return false;
+        }
+        boolean ours = expected != null ? current.is(expected) : level.getBlockEntity(pos) != null;
+        if (!ours) {
+            return false;
+        }
         return level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
     }
 
@@ -322,12 +372,12 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         ServerLevel level = getLevel(dimension);
         if (level == null) return 0;
 
-        Set<BlockPos> set = liveTestBlockEntitiesByDimension.remove(dimension);
-        if (set == null || set.isEmpty()) return 0;
+        Map<BlockPos, Block> placed = liveTestBlockEntitiesByDimension.remove(dimension);
+        if (placed == null || placed.isEmpty()) return 0;
 
         int count = 0;
-        for (BlockPos pos : set) {
-            if (level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())) {
+        for (Map.Entry<BlockPos, Block> entry : placed.entrySet()) {
+            if (clearTestBlock(level, entry.getKey(), entry.getValue())) {
                 count++;
             }
         }

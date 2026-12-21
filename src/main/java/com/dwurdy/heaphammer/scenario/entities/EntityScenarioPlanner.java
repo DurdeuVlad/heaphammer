@@ -21,6 +21,22 @@ public class EntityScenarioPlanner {
             "minecraft:skeleton"
     ));
 
+    /**
+     * Entity types never spawned by the churn workload even when the platform offers them:
+     * boss mobs that rewrite the world or broadcast boss bars to every player (the 1.2.1
+     * capture run spawned an ender dragon and saw a clean run turn SUSPICIOUS).
+     */
+    static final Set<String> EXCLUDED_TYPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "minecraft:ender_dragon",
+            "minecraft:wither",
+            // Slimes and magma cubes split into new, untracked entities when they die during a
+            // hold (other pool mobs attack them), so cleanup would leave the children behind.
+            "minecraft:slime",
+            "minecraft:magma_cube",
+            // Tadpoles dry out on land and turn into frogs: both leave untracked entities.
+            "minecraft:tadpole"
+    )));
+
     public ExperimentPlan plan(ExperimentSpec spec, List<String> availableEntityTypes) {
         return plan(ExperimentId.generate(), spec, availableEntityTypes);
     }
@@ -29,9 +45,17 @@ public class EntityScenarioPlanner {
         Objects.requireNonNull(id, "ExperimentId must not be null");
         Objects.requireNonNull(spec, "ExperimentSpec must not be null");
 
-        List<String> rawPool = (availableEntityTypes == null || availableEntityTypes.isEmpty())
-                ? new ArrayList<>(DEFAULT_FALLBACK_TYPES)
-                : new ArrayList<>(availableEntityTypes);
+        List<String> rawPool = new ArrayList<>();
+        if (availableEntityTypes != null) {
+            for (String type : availableEntityTypes) {
+                if (type != null && !EXCLUDED_TYPES.contains(type)) {
+                    rawPool.add(type);
+                }
+            }
+        }
+        if (rawPool.isEmpty()) {
+            rawPool.addAll(DEFAULT_FALLBACK_TYPES);
+        }
 
         // Apply mod filtering and coverage sampling
         com.dwurdy.heaphammer.scenario.targeting.ModFilter filter =
@@ -64,7 +88,7 @@ public class EntityScenarioPlanner {
                 double dist = rng.nextDouble() * spec.radius();
                 double x = spec.centerX() + (dist * Math.cos(angle));
                 double z = spec.centerZ() + (dist * Math.sin(angle));
-                double y = 64.0;
+                double y = ResolvedEntityOperation.SURFACE_Y;
 
                 operations.add(new ResolvedEntityOperation(
                         iter,
@@ -88,7 +112,7 @@ public class EntityScenarioPlanner {
                             stepIndex++,
                             spec.dimension(),
                             spec.centerX() + b,
-                            64.0,
+                            ResolvedEntityOperation.SURFACE_Y,
                             spec.centerZ(),
                             "ANY",
                             ResolvedEntityOperation.ACTION_CYCLE_CHUNK,
@@ -106,7 +130,7 @@ public class EntityScenarioPlanner {
                         stepIndex++,
                         spec.dimension(),
                         spec.centerX(),
-                        64.0,
+                        ResolvedEntityOperation.SURFACE_Y,
                         spec.centerZ(),
                         "ANY",
                         ResolvedEntityOperation.ACTION_REMOVE,

@@ -44,6 +44,35 @@ public class FlagParser {
     }
 
     public static ExperimentSpec parseSpec(String[] args, int startIndex, int defaultCenterX, int defaultCenterZ) {
+        return parseBuilder(args, startIndex, defaultCenterX, defaultCenterZ).build();
+    }
+
+    /**
+     * Parses flags for a workload whose center and radius are in blocks (entities, block
+     * entities, players). {@code --center=X,Z} is taken as block coordinates and wins over
+     * the command source position; {@code --radius=N} is taken as blocks. Without
+     * {@code --radius}, the radius defaults to {@link ExperimentSpec#DEFAULT_RADIUS} times
+     * {@code defaultRadiusMultiplier}. Before 1.2.2 the commands overwrote both flags with
+     * the player's position and the scaled default, so they were silently ignored.
+     */
+    public static ExperimentSpec parseBlockScopedSpec(String[] args, int startIndex,
+                                                      com.dwurdy.heaphammer.domain.ScenarioId scenarioId,
+                                                      int sourceBlockX, int sourceBlockZ,
+                                                      int defaultRadiusMultiplier) {
+        Objects.requireNonNull(scenarioId, "scenarioId must not be null");
+        if (defaultRadiusMultiplier <= 0) {
+            throw new IllegalArgumentException("defaultRadiusMultiplier must be > 0");
+        }
+        Map<String, String> flags = parseRawFlags(args, startIndex);
+        ExperimentSpec.Builder builder = parseBuilder(args, startIndex, sourceBlockX, sourceBlockZ);
+        builder.scenarioId(scenarioId);
+        if (!flags.containsKey("radius")) {
+            builder.radius(ExperimentSpec.DEFAULT_RADIUS * defaultRadiusMultiplier);
+        }
+        return builder.build();
+    }
+
+    private static ExperimentSpec.Builder parseBuilder(String[] args, int startIndex, int defaultCenterX, int defaultCenterZ) {
         Map<String, String> flags = parseRawFlags(args, startIndex);
         ExperimentSpec.Builder builder = ExperimentSpec.builder();
 
@@ -192,7 +221,7 @@ public class FlagParser {
             }
         }
 
-        return builder.build();
+        return builder;
     }
 
     private static long parseDurationSeconds(String value, String flagName) {

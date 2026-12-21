@@ -52,3 +52,6 @@ logs/
 
 # python tooling caches
 __pycache__/
+
+# Promo images are committed on purpose
+!docs/promo/out/
