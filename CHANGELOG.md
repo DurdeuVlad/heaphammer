@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.2.4] - 2026-12-21
+
 ### Fixed
 - **`--explicit-gc=true` did not affect the measured heap.** The GC was requested on a background thread after the checkpoint had already sampled the heap, so on large heaps (17 GB dev client) no collection ran during whole runs and every chunk run came out SUSPICIOUS at about +80 MB per cycle, even with no leaking mod. The checkpoint now runs the full GC first and samples after it.
 
