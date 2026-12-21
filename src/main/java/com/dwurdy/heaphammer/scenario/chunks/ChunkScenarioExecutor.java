@@ -29,6 +29,9 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
     private int holdTicksRemaining = 0;
     private int settleTicksRemaining = 0;
     private boolean waitingForHold = false;
+    // The hold phase runs once per iteration, between the last ACQUIRE and the first RELEASE.
+    // Without this flag every RELEASE re-armed the hold for another holdTicks.
+    private boolean holdCompletedForIteration = false;
     private boolean waitingForSettle = false;
     private boolean baselineRecorded = false;
 
@@ -100,6 +103,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
                 checkpointTrigger.accept(isWarmup ? CheckpointPhase.WARMUP : CheckpointPhase.ITERATION_CLEANUP, currentIteration);
 
                 currentIteration++;
+                holdCompletedForIteration = false;
                 if (currentIteration >= plan.spec().iterations()) {
                     completeExperiment();
                     return;
@@ -134,8 +138,9 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
                     ops.get(currentOperationIndex).iteration() == currentIteration &&
                     ResolvedChunkOperation.ACTION_RELEASE.equals(ops.get(currentOperationIndex).action());
 
-            if (nextIsRelease && !waitingForHold) {
+            if (nextIsRelease && !waitingForHold && !holdCompletedForIteration) {
                 waitingForHold = true;
+                holdCompletedForIteration = true;
                 holdTicksRemaining = plan.spec().holdTicks();
                 stateMachine.transitionTo(ExperimentState.HOLDING, "Holding chunks for " + holdTicksRemaining + " ticks");
                 return;

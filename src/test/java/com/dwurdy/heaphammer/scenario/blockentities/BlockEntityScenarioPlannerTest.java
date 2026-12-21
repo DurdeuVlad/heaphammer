@@ -125,4 +125,22 @@ class BlockEntityScenarioPlannerTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("Place and remove operations use the surface sentinel around --center")
+    void testPlacementsUseSurfaceSentinelAroundCenter() {
+        ExperimentSpec spec = ExperimentSpec.builder()
+                .scenarioId(ScenarioId.BLOCK_ENTITIES)
+                .center(-120, 340)
+                .iterations(1)
+                .batchSize(9)
+                .build();
+        ExperimentPlan plan = new BlockEntityScenarioPlanner().plan(spec, List.of("minecraft:chest", "minecraft:barrel"));
+        assertEquals(18, plan.blockEntityOperations().size());
+        for (ResolvedBlockEntityOperation op : plan.blockEntityOperations()) {
+            assertTrue(op.usesSurfaceY(), "y must be resolved from the terrain, got " + op.y());
+            assertTrue(op.x() >= -120 && op.x() <= -120 + 14, "x " + op.x() + " outside the grid at --center");
+            assertTrue(op.z() >= 340 && op.z() <= 340 + 14, "z " + op.z() + " outside the grid at --center");
+        }
+    }
 }
