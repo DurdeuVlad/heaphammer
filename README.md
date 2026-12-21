@@ -293,12 +293,13 @@ HeapHammer is specifically engineered for safe execution on live staging and pro
 
 ### Key Command Flags
 - `--iterations=<int>`: Number of test cycles (default: `5`).
-- `--batch=<int>`: Chunks or entities exercised per batch (default: `10`).
-- `--radius=<int>`: Chunk radius around center coordinate (default: `8`).
+- `--batch=<int>`: Chunks or entities exercised per batch (default: `9`).
+- `--center=<x>,<z>`: Workload center. Chunk coordinates for `chunks`; block coordinates for `entities`, `blockentities` and `players` (default: your position).
+- `--radius=<int>`: Radius around the center: chunks for `chunks` (default: `6`), blocks for `entities` (default: `24`).
 - `--strategy=<name>`: `SPIRAL`, `RING`, `RANDOM_WALK`, `HOTSPOT_CHURN`, `GRID_SWEEP`.
-- `--hold=<ticks>`: Ticks to keep chunks or entities loaded (default: `5`).
-- `--settle=<ticks>`: Ticks to wait for chunk eviction after releasing tickets (default: `10`).
-- `--explicit-gc=<bool>`: Run JVM garbage collection at cycle checkpoints (default: `true`).
+- `--hold=<ticks>`: Ticks to keep chunks or entities loaded, once per cycle (default: `20`).
+- `--settle=<ticks>`: Ticks to wait for chunk eviction after releasing tickets (default: `40`).
+- `--explicit-gc=<bool>`: Run JVM garbage collection at cycle checkpoints (default: `false`).
 - `--seed=<long>`: Custom seed for repeatable sequence generation.
 
 ---

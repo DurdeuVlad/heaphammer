@@ -57,7 +57,30 @@ public interface PlatformAdapter {
         return Optional.empty();
     }
 
+    /**
+     * Fallback Y used by {@link #getSurfaceY} on adapters that have no world access
+     * (headless mocks and reflective stubs).
+     */
+    int FALLBACK_SURFACE_Y = 64;
+
+    /**
+     * Returns the Y of the first free block above the terrain at block column (x, z):
+     * the top of the {@code MOTION_BLOCKING_NO_LEAVES} heightmap plus one. Entity and
+     * block entity workloads use it so objects stand on the ground instead of a fixed
+     * y=64, which floats them in the air on superflat worlds and buries them in caves
+     * or mountains elsewhere.
+     */
+    default int getSurfaceY(String dimension, int x, int z) {
+        return FALLBACK_SURFACE_Y;
+    }
+
     // Entity lifecycle operations (Phase 3, Issue #16)
+
+    /**
+     * Entity types the entity workload may spawn. Real adapters return only living mobs
+     * that can be summoned and have a spawn egg, so the pool excludes projectiles,
+     * dropped items, vehicles, lightning, primed TNT and other non-mob entities.
+     */
     List<String> getAvailableEntityTypes();
 
     UUID spawnEntity(String dimension, String entityTypeId, double x, double y, double z);
