@@ -89,4 +89,45 @@ class FlagParserTest {
                 () -> FlagParser.parseSpec(new String[]{"--actions=join,fly"}, 0, 0, 0));
         assertTrue(ex.getMessage().contains("lookat"));
     }
+
+    @Test
+    @DisplayName("Block-scoped workloads honor --center and --radius in blocks (1.2.1 ignored both)")
+    void testBlockScopedCenterAndRadius() {
+        String[] args = {"--center=1200,-845", "--radius=40", "--iterations=3"};
+        ExperimentSpec spec = FlagParser.parseBlockScopedSpec(args, 0,
+                com.dwurdy.heaphammer.domain.ScenarioId.ENTITIES, 10, 20, 4);
+
+        assertEquals(com.dwurdy.heaphammer.domain.ScenarioId.ENTITIES, spec.scenarioId());
+        assertEquals(1200, spec.centerX(), "--center X must win over the player position");
+        assertEquals(-845, spec.centerZ(), "--center Z must win over the player position");
+        assertEquals(40, spec.radius(), "--radius must be used as given");
+        assertEquals(3, spec.iterations());
+    }
+
+    @Test
+    @DisplayName("Block-scoped workloads default to the source position and a scaled default radius")
+    void testBlockScopedDefaults() {
+        ExperimentSpec spec = FlagParser.parseBlockScopedSpec(new String[0], 0,
+                com.dwurdy.heaphammer.domain.ScenarioId.ENTITIES, -37, 91, 4);
+
+        assertEquals(-37, spec.centerX());
+        assertEquals(91, spec.centerZ());
+        assertEquals(ExperimentSpec.DEFAULT_RADIUS * 4, spec.radius());
+
+        ExperimentSpec blocks = FlagParser.parseBlockScopedSpec(new String[0], 0,
+                com.dwurdy.heaphammer.domain.ScenarioId.BLOCK_ENTITIES, 5, 6, 1);
+        assertEquals(com.dwurdy.heaphammer.domain.ScenarioId.BLOCK_ENTITIES, blocks.scenarioId());
+        assertEquals(5, blocks.centerX());
+        assertEquals(6, blocks.centerZ());
+        assertEquals(ExperimentSpec.DEFAULT_RADIUS, blocks.radius());
+    }
+
+    @Test
+    @DisplayName("Entity radius above the chunk ceiling but inside the block ceiling is accepted")
+    void testEntityRadiusUsesBlockCeiling() {
+        // The chunk ceiling defaults to 32; entities allow 4x that in blocks.
+        ExperimentSpec spec = FlagParser.parseBlockScopedSpec(new String[]{"--radius=100"}, 0,
+                com.dwurdy.heaphammer.domain.ScenarioId.ENTITIES, 0, 0, 4);
+        assertEquals(100, spec.radius());
+    }
 }
