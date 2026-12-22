@@ -1,7 +1,7 @@
 package com.dwurdy.heaphammer.diagnostics;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
@@ -14,7 +14,7 @@ import java.nio.file.Path;
  * Java 8 builds and from trimmed runtimes), and one source then serves every Minecraft version.
  */
 public class JfrTrigger {
-    private static final Logger LOGGER = LoggerFactory.getLogger(JfrTrigger.class);
+    private static final Logger LOGGER = LogManager.getLogger(JfrTrigger.class);
 
     /** A {@code jdk.jfr.Recording}, or null while nothing is recorded. */
     private Object activeRecording;

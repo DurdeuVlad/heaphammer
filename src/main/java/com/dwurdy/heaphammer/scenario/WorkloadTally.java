@@ -1,7 +1,7 @@
 package com.dwurdy.heaphammer.scenario;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,7 +17,7 @@ import java.util.TreeSet;
  * a run where nothing was exercised must not read as a clean PASS.
  */
 public final class WorkloadTally {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-workload");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-workload");
     private static final int MAX_LISTED_TYPES = 10;
 
     private int succeeded;

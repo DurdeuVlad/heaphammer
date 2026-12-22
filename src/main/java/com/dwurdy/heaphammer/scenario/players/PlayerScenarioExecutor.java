@@ -11,8 +11,8 @@ import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.UnloadWait;
 import com.dwurdy.heaphammer.scenario.WorkloadTally;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -27,7 +27,7 @@ import java.util.function.IntSupplier;
 
 /** Tick-driven executor for authentic player login/logout lifecycle workloads. */
 public final class PlayerScenarioExecutor implements ScenarioExecutor {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final long PRELOAD_NANOS_PER_TICK = 40_000_000L;
 
     private final ExperimentPlan plan;
