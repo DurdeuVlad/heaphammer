@@ -15,14 +15,21 @@ group = project.findProperty('maven_group') ?: rootProps['maven_group']
 base.archivesName = project.findProperty('archives_base_name') ?: rootProps['archives_base_name']
 
 java {
-	toolchain.languageVersion = JavaLanguageVersion.of(21)
+	toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-// Branch convention: this branch's Fabric jar already ships Java 17 bytecode.
+// Forge 1.16.5 cannot start on Java 17 at all, so the jar has to be Java 8 bytecode (through Jabel).
+// Up to 1.2.4 it was Java 17 bytecode and never loaded.
 // Scoped to our own compile tasks — ForgeGradle's internal MCP recompile runs
 // on a Java 8 toolchain where --release is not a valid javac flag.
-['compileJava', 'compileTestJava'].each { name ->
-	tasks.named(name) { it.options.release = 17; it.options.encoding = "UTF-8" }
+compileJava {
+	sourceCompatibility = 17
+	options.release = 8
+	options.encoding = "UTF-8"
+}
+compileTestJava {
+	options.release = 17
+	options.encoding = "UTF-8"
 }
 
 minecraft {
@@ -37,11 +44,10 @@ dependencies {
 	minecraft "net.minecraftforge:forge:${project.forge_version}"
 
 	compileOnly "com.google.code.gson:gson:2.10.1"
-	compileOnly "org.slf4j:slf4j-api:2.0.9"
+	annotationProcessor "com.github.bsideup.jabel:jabel-javac-plugin:0.4.2"
+	compileOnly("com.github.bsideup.jabel:jabel-javac-plugin:0.4.2") { transitive = false }
 
 	testImplementation "com.google.code.gson:gson:2.10.1"
-	testImplementation "org.slf4j:slf4j-api:2.0.9"
-	testRuntimeOnly "org.slf4j:slf4j-simple:2.0.9"
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"

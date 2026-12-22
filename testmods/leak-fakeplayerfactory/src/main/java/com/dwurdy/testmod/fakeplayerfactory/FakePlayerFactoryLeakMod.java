@@ -12,8 +12,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.Constructor;
 import java.util.UUID;
@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * that correctly disposes its operators.
  */
 public final class FakePlayerFactoryLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-FakePlayerFactory");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-FakePlayerFactory");
     private static final String OPERATOR_PREFIX = "hh_factory_";
     private static final CopyOnWriteArrayList<FactoryPlayerRecord> LEAKED_OPERATORS = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean ACTIVE = new AtomicBoolean(false);

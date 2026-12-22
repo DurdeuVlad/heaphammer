@@ -11,7 +11,7 @@ import java.util.*;
  */
 public class BlockEntityScenarioPlanner {
 
-    private static final List<String> DEFAULT_FALLBACK_TYPES = List.of(
+    private static final List<String> DEFAULT_FALLBACK_TYPES = Collections.unmodifiableList(Arrays.asList(
             "minecraft:chest",
             "minecraft:furnace",
             "minecraft:hopper",
@@ -19,7 +19,7 @@ public class BlockEntityScenarioPlanner {
             "minecraft:dispenser",
             "minecraft:dropper",
             "minecraft:brewing_stand"
-    );
+    ));
 
     public ExperimentPlan plan(ExperimentSpec spec, List<String> availableBlockEntityTypes) {
         return plan(ExperimentId.generate(), spec, availableBlockEntityTypes);
@@ -41,9 +41,12 @@ public class BlockEntityScenarioPlanner {
         com.dwurdy.heaphammer.scenario.targeting.TargetPartition partition =
                 sampler.sample("minecraft:block_entity_type", rawPool, filter, spec.coverage(), spec.seed());
 
-        List<String> pool = partition.sampledEntries().isEmpty()
-                ? new ArrayList<>(DEFAULT_FALLBACK_TYPES)
-                : new ArrayList<>(partition.sampledEntries());
+        // Falling back to vanilla types here would report a PASS for a mod that was never exercised.
+        if (partition.sampledEntries().isEmpty()) {
+            throw new IllegalArgumentException("no block entity type matches --include-mod=" + String.join(",", spec.includeMods())
+                    + " --exclude-mod=" + String.join(",", spec.excludeMods()));
+        }
+        List<String> pool = new ArrayList<>(partition.sampledEntries());
 
         // Sort pool for cross-platform determinism
         Collections.sort(pool);

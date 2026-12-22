@@ -1,7 +1,11 @@
 package com.dwurdy.heaphammer.application;
 
+import com.github.bsideup.jabel.Desugar;
+
 import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
 import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
+
+import com.dwurdy.heaphammer.metrics.JvmMetricsCollector;
 
 import java.util.Objects;
 
@@ -14,6 +18,10 @@ public class SafetyCircuitBreaker {
     public interface MemoryProvider {
         long getAvailableMemoryBytes();
         long getMaxMemoryBytes();
+
+        /** Collects garbage so {@link #getAvailableMemoryBytes()} reflects memory that is really in use. */
+        default void collectGarbage() {
+        }
     }
 
     public static class SystemMemoryProvider implements MemoryProvider {
@@ -29,11 +37,19 @@ public class SafetyCircuitBreaker {
         public long getMaxMemoryBytes() {
             return Runtime.getRuntime().maxMemory();
         }
+
+        @Override
+        public void collectGarbage() {
+            new JvmMetricsCollector().requestFullGc();
+        }
     }
 
-    public record TripResult(boolean tripped, String reason) {}
+    @Desugar
+public record TripResult(boolean tripped, String reason) {}
 
     private final MemoryProvider memoryProvider;
+
+    private static final long MIN_RECOVERY_FACTOR = 2L;
 
     public SafetyCircuitBreaker() {
         this(new SystemMemoryProvider());
@@ -51,11 +67,21 @@ public class SafetyCircuitBreaker {
 
         long available = memoryProvider.getAvailableMemoryBytes();
         long thresholdBytes = config.getMinFreeMemoryMb() * 1024L * 1024L;
+        boolean tripped = false;
 
         if (available < thresholdBytes) {
+            // A nearly full heap is normal just before a collection. Only abort when the memory is
+            // still in use afterwards. It has to free more than the bare threshold, or the next few
+            // ticks would land here again and the server would do nothing but collect.
+            memoryProvider.collectGarbage();
+            available = memoryProvider.getAvailableMemoryBytes();
+            tripped = available < thresholdBytes * MIN_RECOVERY_FACTOR;
+        }
+
+        if (tripped) {
             long availableMb = available / (1024L * 1024L);
             String reason = String.format(
-                    "Safety circuit breaker tripped: Available JVM heap is dangerously low (%d MB remaining < %d MB threshold). Workload aborted to prevent OutOfMemoryError.",
+                    "Safety circuit breaker tripped: Available JVM heap is dangerously low (%d MB free after a full collection, threshold %d MB). Workload aborted to prevent OutOfMemoryError.",
                     availableMb, config.getMinFreeMemoryMb()
             );
             return new TripResult(true, reason);

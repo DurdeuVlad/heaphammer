@@ -11,8 +11,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * rebuild-audit growth — the second cross-mod collision axis.
  */
 public final class AntagonistOptimizerMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-AntagOptimizer");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-AntagOptimizer");
     private static final String VICTIM_MOD_ID = "testmod-leak-cachelist";
     private static final AtomicBoolean ACTIVE = new AtomicBoolean(false);
     private static final AtomicBoolean VICTIM_PRESENT = new AtomicBoolean(false);

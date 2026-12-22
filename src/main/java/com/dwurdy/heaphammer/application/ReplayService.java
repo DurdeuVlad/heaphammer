@@ -3,10 +3,16 @@ package com.dwurdy.heaphammer.application;
 import com.dwurdy.heaphammer.domain.ExperimentId;
 import com.dwurdy.heaphammer.domain.ExperimentPlan;
 import com.dwurdy.heaphammer.domain.ExperimentReport;
+import com.dwurdy.heaphammer.domain.ExperimentSpec;
+import com.dwurdy.heaphammer.domain.ScenarioId;
+import com.dwurdy.heaphammer.platform.PlatformAdapter;
 import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
 import com.dwurdy.heaphammer.scenario.chunks.ChunkScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.blockentities.BlockEntityScenarioPlanner;
 import com.dwurdy.heaphammer.scenario.chunks.ChunkWorkloadPlanner;
+import com.dwurdy.heaphammer.scenario.entities.EntityScenarioPlanner;
+import com.dwurdy.heaphammer.scenario.players.PlayerScenarioPlanner;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -39,7 +45,7 @@ public class ReplayService {
         Optional<ExperimentPlan> planOpt;
         if ("last".equalsIgnoreCase(planOrRunId)) {
             planOpt = planStorage.loadLatestPlan();
-            if (planOpt.isEmpty()) {
+            if (!planOpt.isPresent()) {
                 Optional<ExperimentReport> reportOpt = reportService.loadLatestReport();
                 if (reportOpt.isPresent()) {
                     planOpt = planStorage.loadPlan(reportOpt.get().runId());
@@ -49,7 +55,7 @@ public class ReplayService {
             planOpt = planStorage.loadPlan(ExperimentId.of(planOrRunId));
         }
 
-        if (planOpt.isEmpty()) {
+        if (!planOpt.isPresent()) {
             throw new IllegalArgumentException("No saved plan found for identifier: " + planOrRunId);
         }
 
@@ -81,12 +87,26 @@ public class ReplayService {
             reportOpt = reportService.loadReport(ExperimentId.of(runId));
         }
 
-        if (reportOpt.isEmpty()) {
+        if (!reportOpt.isPresent()) {
             throw new IllegalArgumentException("No saved report found for rerun identifier: " + runId);
         }
 
         ExperimentReport report = reportOpt.get();
-        ExperimentPlan newPlan = planner.plan(report.spec());
-        return experimentService.start(newPlan);
+        return experimentService.start(planFor(report.spec()));
+    }
+
+    /** Every workload has its own planner; the chunk planner would give the others an empty run. */
+    private ExperimentPlan planFor(ExperimentSpec spec) {
+        PlatformAdapter platform = experimentService.getPlatform();
+        if (ScenarioId.ENTITIES.equals(spec.scenarioId())) {
+            return new EntityScenarioPlanner().plan(spec, platform.getAvailableEntityTypes());
+        }
+        if (ScenarioId.BLOCK_ENTITIES.equals(spec.scenarioId())) {
+            return new BlockEntityScenarioPlanner().plan(spec, platform.getAvailableBlockEntityTypes());
+        }
+        if (ScenarioId.PLAYERS.equals(spec.scenarioId())) {
+            return new PlayerScenarioPlanner().plan(spec);
+        }
+        return planner.plan(spec);
     }
 }

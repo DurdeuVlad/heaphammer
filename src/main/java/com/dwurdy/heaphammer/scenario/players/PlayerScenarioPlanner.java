@@ -132,8 +132,12 @@ public final class PlayerScenarioPlanner {
                 .getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String profileName(UUID playerId) {
-        return "hh_test_" + playerId.toString().replace("-", "").substring(0, 12);
+    /**
+     * Player names must fit in 16 characters. Up to 1.2.4 they had 20: the server put them in the
+     * player list packet, could not encode it, and disconnected every real player who was online.
+     */
+    static String profileName(UUID playerId) {
+        return "hh_test_" + playerId.toString().replace("-", "").substring(0, 8);
     }
 
     private static List<PlayerAction> middleActions(List<PlayerAction> actions) {
@@ -147,7 +151,7 @@ public final class PlayerScenarioPlanner {
     }
 
     private static List<PlayerAction> normalizedActions(List<PlayerAction> requested) {
-        List<PlayerAction> actions = new ArrayList<>(requested == null ? List.of() : requested);
+        List<PlayerAction> actions = new ArrayList<>(requested == null ? com.dwurdy.heaphammer.infrastructure.LegacyCollections.list() : requested);
         if (actions.isEmpty() || actions.get(0) != PlayerAction.JOIN) {
             actions.add(0, PlayerAction.JOIN);
         }

@@ -12,8 +12,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.List;
 import java.util.Map;
@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * entity tracking registries, and server tick dispatch queues.
  */
 public class OmniTrackLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-OmniTrack");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-OmniTrack");
     private static final String TEST_NAME_PREFIX = "hh_test_";
 
     // Subsystem 1: Chunk Auditing

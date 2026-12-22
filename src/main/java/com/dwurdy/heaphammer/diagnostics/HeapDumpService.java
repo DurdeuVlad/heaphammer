@@ -1,8 +1,8 @@
 package com.dwurdy.heaphammer.diagnostics;
 
 import com.sun.management.HotSpotDiagnosticMXBean;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
  * Service for triggering on-demand and conditional JVM heap dumps (.hprof) asynchronously (BR-008, Section 15.6).
  */
 public class HeapDumpService {
-    private static final Logger LOGGER = LoggerFactory.getLogger(HeapDumpService.class);
+    private static final Logger LOGGER = LogManager.getLogger(HeapDumpService.class);
 
     private final HotSpotDiagnosticMXBean diagnosticMXBean;
     private final ExecutorService executor;
@@ -57,9 +57,11 @@ public class HeapDumpService {
      */
     public CompletableFuture<Path> dumpHeapAsync(Path targetDir, String filename, boolean liveOnly) {
         if (!isSupported()) {
-            return CompletableFuture.failedFuture(new UnsupportedOperationException(
+            CompletableFuture<Path> failed = new CompletableFuture<>();
+            failed.completeExceptionally(new UnsupportedOperationException(
                     "Heap dumping is not supported on this JVM (HotSpotDiagnosticMXBean missing)."
             ));
+            return failed;
         }
 
         return CompletableFuture.supplyAsync(() -> {

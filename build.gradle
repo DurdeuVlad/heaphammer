@@ -37,16 +37,11 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	implementation "com.google.code.gson:gson:2.11.0"
+	// Logging goes through log4j, which comes with every Minecraft version; slf4j only since 1.17.
 
-	// The Minecraft 1.16.5 server classpath has no slf4j (only Log4j 2.8.1), so a
-	// plain `implementation` dependency compiles but crashes production servers with
-	// NoClassDefFoundError: org/slf4j/LoggerFactory. Bundle slf4j-api 1.7 and Log4j's
-	// matching 1.7 binding as jar-in-jar so HeapHammer logs go to the server's Log4j
-	// log. slf4j 1.7 because log4j-slf4j-impl 2.8.1 implements the 1.7 binding API;
-	// HeapHammer only uses Logger/LoggerFactory, which 1.7 has.
-	implementation "org.slf4j:slf4j-api:1.7.36"
-	include "org.slf4j:slf4j-api:1.7.36"
-	include("org.apache.logging.log4j:log4j-slf4j-impl:2.8.1") { transitive = false }
+	// Java 17 syntax down to the Java 8 bytecode that Minecraft 1.16.5 servers run
+	annotationProcessor "com.github.bsideup.jabel:jabel-javac-plugin:0.4.2"
+	compileOnly("com.github.bsideup.jabel:jabel-javac-plugin:0.4.2") { transitive = false }
 
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -78,25 +73,25 @@ sourceSets {
 	testmodChunkcache {
 		java.srcDirs = ['testmods/leak-chunkcache/src/main/java']
 		resources.srcDirs = ['testmods/leak-chunkcache/src/main/resources']
-		compileClasspath += sourceSets.main.compileClasspath
+		compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") }
 		runtimeClasspath += sourceSets.main.runtimeClasspath
 	}
 	testmodOmnitrack {
 		java.srcDirs = ['testmods/leak-omnitrack/src/main/java']
 		resources.srcDirs = ['testmods/leak-omnitrack/src/main/resources']
-		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+		compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 	}
 	testmodCrossmodCore {
 		java.srcDirs = ['testmods/crossmod-core/src/main/java']
 		resources.srcDirs = ['testmods/crossmod-core/src/main/resources']
-		compileClasspath += sourceSets.main.compileClasspath
+		compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") }
 		runtimeClasspath += sourceSets.main.runtimeClasspath
 	}
 	testmodCrossmodConsumer {
 		java.srcDirs = ['testmods/crossmod-consumer/src/main/java']
 		resources.srcDirs = ['testmods/crossmod-consumer/src/main/resources']
-		compileClasspath += sourceSets.main.compileClasspath + sourceSets.testmodCrossmodCore.output
+		compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.testmodCrossmodCore.output
 		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.testmodCrossmodCore.output
 	}
 }
@@ -143,43 +138,43 @@ if (advancedFabricMinecraftVersions.contains(project.minecraft_version)) {
 		testmodPlayerSession {
 			java.srcDirs = ['testmods/leak-playersession/src/main/java']
 			resources.srcDirs = ['testmods/leak-playersession/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodPersistentEntity {
 			java.srcDirs = ['testmods/leak-persistententity/src/main/java']
 			resources.srcDirs = ['testmods/leak-persistententity/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodCloneCache {
 			java.srcDirs = ['testmods/leak-clonecache/src/main/java']
 			resources.srcDirs = ['testmods/leak-clonecache/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodFakePlayerFactory {
 			java.srcDirs = ['testmods/leak-fakeplayerfactory/src/main/java']
 			resources.srcDirs = ['testmods/leak-fakeplayerfactory/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodGazeTrack {
 			java.srcDirs = ['testmods/leak-gazetrack/src/main/java']
 			resources.srcDirs = ['testmods/leak-gazetrack/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodCacheList {
 			java.srcDirs = ['testmods/leak-cachelist/src/main/java']
 			resources.srcDirs = ['testmods/leak-cachelist/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 		}
 		testmodAntagOptimizer {
 			java.srcDirs = ['testmods/antag-optimizer/src/main/java']
 			resources.srcDirs = ['testmods/antag-optimizer/src/main/resources']
-			compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + sourceSets.testmodCacheList.output
+			compileClasspath += sourceSets.main.compileClasspath.filter { !it.name.startsWith("jabel") } + sourceSets.main.output + sourceSets.testmodCacheList.output
 			runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output + sourceSets.testmodCacheList.output
 		}
 	}
@@ -275,6 +270,13 @@ tasks.withType(org.gradle.language.jvm.tasks.ProcessResources).configureEach {
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = targetJavaVersion
 	it.options.encoding = "UTF-8"
+	// JDK 17, because Jabel does not work with newer ones and every source set sees it.
+	it.javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+// Only the mod itself; its tests and the leak fixtures are developer tools and stay on java_version.
+compileJava {
+	options.release = 8
 }
 
 java {
