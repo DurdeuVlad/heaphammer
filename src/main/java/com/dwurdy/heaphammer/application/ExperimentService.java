@@ -158,7 +158,8 @@ public class ExperimentService {
                         plan,
                         platform.getChunkTicketManager(),
                         checkpoint,
-                        completion
+                        completion,
+                        platform
                 );
             }
         } else if (plan.spec().scenarioId() == ScenarioId.ENTITIES) {
@@ -182,7 +183,8 @@ public class ExperimentService {
                     plan,
                     platform.getChunkTicketManager(),
                     checkpoint,
-                    completion
+                    completion,
+                    platform
             );
         }
         }
@@ -207,6 +209,10 @@ public class ExperimentService {
         return Optional.ofNullable(activeExecutor);
     }
 
+    public PlatformAdapter getPlatform() {
+        return platform;
+    }
+
     public CrashRecoveryJournal getRecoveryJournal() {
         return recoveryJournal;
     }
@@ -226,8 +232,9 @@ public class ExperimentService {
             }
 
             try {
+                platform.keepDimensionTicking(executor.getPlan().spec().dimension());
                 executor.tick();
-            } catch (Exception e) {
+            } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 LOGGER.error("Uncaught exception during experiment tick execution", e);
                 executor.stop("Internal execution error: " + e.getMessage());
             }

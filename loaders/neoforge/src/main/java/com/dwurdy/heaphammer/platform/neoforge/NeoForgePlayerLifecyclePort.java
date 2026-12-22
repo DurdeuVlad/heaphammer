@@ -49,4 +49,19 @@ public final class NeoForgePlayerLifecyclePort implements PlayerLifecyclePort {
     public void housekeepingTick() {
         delegate.housekeepingTick();
     }
+
+    @Override
+    public String lastJoinFailure() {
+        return delegate.lastJoinFailure();
+    }
+
+    @Override
+    public java.util.List<int[]> chunksSeenByPlayers(String dimension, double x, double z) {
+        return delegate.chunksSeenByPlayers(dimension, x, z);
+    }
+
+    @Override
+    public void loadChunk(String dimension, int chunkX, int chunkZ) {
+        delegate.loadChunk(dimension, chunkX, chunkZ);
+    }
 }
