@@ -115,7 +115,7 @@ public class ReportService {
         sb.append("=== HeapHammer Report: ").append(report.runId().value()).append(" ===\n");
         sb.append("Status: ").append(report.status()).append(" | Verdict: ").append(report.detection().classification()).append("\n");
         sb.append("Duration: ").append(report.durationMs() / 1000).append("s | Checkpoints: ").append(report.checkpoints().size()).append("\n");
-        sb.append("Slope: ").append(String.format(Locale.ROOT, "%.2f MB/cycle (RÃ‚Â² = %.2f)", report.detection().slopeMbPerCycle(), report.detection().rSquared())).append("\n");
+        sb.append("Slope: ").append(String.format(Locale.ROOT, "%.2f MB/cycle (R\u00b2 = %.2f)", report.detection().slopeMbPerCycle(), report.detection().rSquared())).append("\n");
         sb.append("Net Delta: ").append(String.format(Locale.ROOT, "%.2f MB", report.detection().netDeltaMb())).append("\n");
         if (report.evidence().histogramDiff() != null) {
             sb.append("Histogram Growth: ").append(String.format(Locale.ROOT, "%+.2f MB\n",
