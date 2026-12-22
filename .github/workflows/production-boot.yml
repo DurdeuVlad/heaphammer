@@ -1,10 +1,10 @@
 name: Production server boot (1.18.2)
 
-# The live-server matrix runs HeapHammer through Loom's dev classpath, where every
-# `implementation` dependency is present, and it runs on Java 21. That hid the
-# JAVA_21 mixin level that crashed 1.2.2 on Java 17 servers. This job boots the *remapped release jar* on a plain
-# Fabric dedicated server with only Fabric API beside it, exactly as an admin
-# would, and runs a few /hh commands from the console.
+# The live-server matrix and the unit tests run HeapHammer in the development environment, where
+# Minecraft keeps its readable names and every dependency is present. A released Fabric jar runs
+# against intermediary names instead, and that difference hid workloads that did nothing at all.
+# This job boots the *remapped release jar* on a plain Fabric dedicated server with only Fabric API
+# beside it, exactly as an admin would, runs every workload once and reads the reports.
 on:
   push:
     branches: ['ver/1.18.2']
@@ -20,15 +20,14 @@ env:
 
 jobs:
   boot:
-    name: Boot on Java ${{ matrix.runtime }}
+    name: Boot and run every workload on Java ${{ matrix.runtime }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # 17 is the oldest Java this jar targets (java_version in gradle.properties)
-        # and what most servers on this Minecraft version run. 1.2.2 required
-        # JAVA_21 in its mixin config and crashed on 17.
+        # 17 is the oldest Java this jar targets and what most servers on this Minecraft version
+        # run. 1.2.2 required JAVA_21 in its mixin config and crashed on 17.
         runtime: ["17", "21"]
     steps:
       - uses: actions/checkout@v4
@@ -56,42 +55,18 @@ jobs:
           curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://github.com/FabricMC/fabric/releases/download/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
           unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
           echo "eula=true" > server/eula.txt
-          printf 'online-mode=false\nlevel-type=flat\n' > server/server.properties
+          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\n' > server/server.properties
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: ${{ matrix.runtime }}
-      - name: Boot and run /hh commands
-        working-directory: server
-        run: |
-          set -uo pipefail
-          mkfifo console
-          exec 3<>console
-          java -version
-          java -Xms1G -Xmx2G -jar fabric-server-launch.jar nogui <&3 > server.log 2>&1 &
-          PID=$!
-          ok=1
-          for _ in $(seq 600); do
-            if grep -q 'Done (' server.log; then ok=0; break; fi
-            kill -0 $PID 2>/dev/null || break
-            sleep 1
-          done
-          if [ $ok -eq 0 ]; then
-            for c in "hh version" "hh doctor" "hh status"; do echo "$c" >&3; sleep 3; done
-            echo stop >&3
-            wait $PID
-          else
-            kill $PID 2>/dev/null || true
-          fi
-          cat server.log
-          [ $ok -eq 0 ] || { echo "::error::server did not reach Done"; exit 1; }
-          grep -q 'Initializing HeapHammer' server.log || { echo "::error::HeapHammer's slf4j log line did not reach the server log"; exit 1; }
-          if grep -E '(NoClassDefFoundError|ClassNotFoundException|NoSuchMethodError|NoSuchFieldError).*(slf4j|gson|heaphammer)|Exception in server tick|Unknown or incomplete command' server.log; then
-            echo "::error::errors in server log"; exit 1
-          fi
+      - name: Boot, run every workload, read the reports
+        run: python3 tools/production_smoke.py server
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: production-boot-1.18.2-java${{ matrix.runtime }}
-          path: server/server.log
+          path: |
+            server/server.log
+            server/heaphammer/reports/
           if-no-files-found: ignore
