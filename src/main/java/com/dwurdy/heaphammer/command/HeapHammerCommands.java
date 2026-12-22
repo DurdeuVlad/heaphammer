@@ -26,8 +26,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -40,7 +40,8 @@ import java.util.Optional;
  * Brigadier command tree registration for HeapHammer (Sections 7, 8, 9, 10).
  */
 public class HeapHammerCommands {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-commands");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-commands");
+    private static final String STARTED_HINT = "\nThe verdict appears here when it is done. /hh status shows the progress.";
 
     private final PlatformAdapter platform;
     private final ExperimentService experimentService;
@@ -493,7 +494,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "Started Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, radius " + spec.radius() + ")"
+                    "Started Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, radius " + spec.radius() + ")" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(Component.literal("Invalid parameter: " + e.getMessage()));
@@ -549,7 +550,7 @@ public class HeapHammerCommands {
             experimentService.start(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "Started Player Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " +
-                            spec.loginsPerCycle() + " logins/cycle)"
+                            spec.loginsPerCycle() + " logins/cycle)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(Component.literal("Invalid parameter: " + e.getMessage()));
@@ -605,7 +606,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "Started Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " entities/batch)"
+                    "Started Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " entities/batch)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(Component.literal("Invalid parameter: " + e.getMessage()));
@@ -661,7 +662,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
-                    "Started Block Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " block entities/batch)"
+                    "Started Block Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " block entities/batch)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(Component.literal("Invalid parameter: " + e.getMessage()));
@@ -949,6 +950,10 @@ public class HeapHammerCommands {
                 LOGGER.info("Report saved successfully: {}", path.toAbsolutePath());
             } catch (IOException e) {
                 LOGGER.error("Failed to save experiment report", e);
+            }
+            for (String line : ReportService.formatVerdict(report)) {
+                LOGGER.info(line);
+                platform.tellOperators(line);
             }
         }).exceptionally(error -> {
             LOGGER.error("Asynchronous diagnostic capture failed; report not written", error);

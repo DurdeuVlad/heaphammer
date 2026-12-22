@@ -47,6 +47,13 @@ public interface PlatformAdapter {
     boolean isServerReady();
 
     /**
+     * Shows a message in the chat of every operator who is online. May be called from any thread.
+     * The console gets the same text through the log.
+     */
+    default void tellOperators(String message) {
+    }
+
+    /**
      * Returns the explicit runtime capability matrix. Adapters that do not
      * implement a 1.1.0 extension must report it as unsupported rather than
      * silently simulating the behavior.
@@ -83,7 +90,7 @@ public interface PlatformAdapter {
 
     /**
      * Returns the Y of the first free block above the terrain at block column (x, z):
-     * the top of the {@code MOTION_BLOCKING_NO_LEAVES} heightmap plus one. Entity and
+     * the top of the {@code MOTION_BLOCKING} heightmap plus one. Entity and
      * block entity workloads use it so objects stand on the ground instead of a fixed
      * y=64, which floats them in the air on superflat worlds and buries them in caves
      * or mountains elsewhere.

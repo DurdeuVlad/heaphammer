@@ -1,7 +1,7 @@
 package com.dwurdy.heaphammer.platform.forge;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * net.minecraftforge.common.ForgeChunkManager on Minecraft 1.12.2 servers.
  */
 public class ReflectiveForgeTicketBridge implements ForgeTicketBridge {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-forge-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-forge-tickets");
 
     private final Object modInstance;
     private Method requestTicketMethod;
