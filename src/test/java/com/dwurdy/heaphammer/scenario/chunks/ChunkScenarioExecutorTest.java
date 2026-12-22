@@ -105,7 +105,7 @@ class ChunkScenarioExecutorTest {
 
         @Override
         public long getChunkUnloadCount() {
-            return heldElsewhere ? 0L : unloads++ * 5L;
+            return heldElsewhere ? 0L : unloads++ * 15L;
         }
     }
 
@@ -133,7 +133,7 @@ class ChunkScenarioExecutorTest {
         assertTrue(inSpawnArea.getTally().warnings().get(0).contains("stayed loaded"));
 
         ChunkScenarioExecutor farAway = runOn(new SlowServer(false, 0), new ArrayList<>());
-        assertEquals(3, farAway.getTally().getSucceeded());
+        assertEquals(1, farAway.getTally().getSucceeded());
         assertTrue(farAway.getTally().warnings().isEmpty(), farAway.getTally().warnings().toString());
     }
 

@@ -30,11 +30,11 @@ class UnloadWaitTest {
     }
 
     @Test
-    @DisplayName("Chunks that stay loaded cost one short wait and are the normal size afterwards")
+    @DisplayName("Chunks that stay loaded cost one bounded wait and are the normal size afterwards")
     void givesUpWhenNothingUnloads() {
         wait.begin();
         loaded = 150;
-        assertEquals(UnloadWait.MAX_STALLED_TICKS, ticksWaited(0));
+        assertEquals(UnloadWait.MAX_START_TICKS, ticksWaited(0));
         assertEquals(0, ticksWaited(0));
     }
 
