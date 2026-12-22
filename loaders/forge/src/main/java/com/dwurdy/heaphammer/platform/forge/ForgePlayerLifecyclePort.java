@@ -2,6 +2,7 @@ package com.dwurdy.heaphammer.platform.forge;
 
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.PlayerAction;
+import com.dwurdy.heaphammer.platform.LoginPreparation;
 import com.dwurdy.heaphammer.platform.PlayerLifecycleObservers;
 import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.PlayerViewArea;
@@ -26,6 +27,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerNegotiationEvent;
 import net.minecraftforge.network.NetworkConstants;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
@@ -36,6 +39,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 /**
@@ -73,8 +77,13 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
         if (playerList.getPlayer(profileId) != null) return joinFailed("the test player is already online");
 
         GameProfile profile = new GameProfile(profileId, profileName);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile);
         Transport transport = new Transport();
+        try {
+            negotiate(transport.connection, profile);
+        } catch (RuntimeException | LinkageError error) {
+            return joinFailed(error);
+        }
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile);
         player.setPos(x, y, z);
         try {
             playerList.placeNewPlayer(transport.connection, player);
@@ -95,6 +104,13 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
         RetentionTracker tracker = retentionTracker;
         if (tracker != null) tracker.observe(player.getClass().getName(), player);
         return profileId;
+    }
+
+    /** A real login fires this event first. LuckPerms loads the player there and refuses whoever it does not know. */
+    private static void negotiate(Connection connection, GameProfile profile) {
+        List<Future<Void>> work = new ArrayList<>();
+        MinecraftForge.EVENT_BUS.post(new PlayerNegotiationEvent(connection, profile, work));
+        LoginPreparation.await(work);
     }
 
     @Override
