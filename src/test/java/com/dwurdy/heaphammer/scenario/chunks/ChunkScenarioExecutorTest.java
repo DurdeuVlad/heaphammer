@@ -105,7 +105,7 @@ class ChunkScenarioExecutorTest {
 
         @Override
         public long getChunkUnloadCount() {
-            return heldElsewhere ? 0L : unloads++ * 5L;
+            return heldElsewhere ? 0L : unloads++ * 15L;
         }
     }
 
@@ -133,7 +133,7 @@ class ChunkScenarioExecutorTest {
         assertTrue(inSpawnArea.getTally().warnings().get(0).contains("stayed loaded"));
 
         ChunkScenarioExecutor farAway = runOn(new SlowServer(false, 0), new ArrayList<>());
-        assertEquals(3, farAway.getTally().getSucceeded());
+        assertEquals(1, farAway.getTally().getSucceeded());
         assertTrue(farAway.getTally().warnings().isEmpty(), farAway.getTally().warnings().toString());
     }
 
@@ -151,5 +151,42 @@ class ChunkScenarioExecutorTest {
     void testLoadWaitIsBounded() {
         ChunkScenarioExecutor executor = runOn(new SlowServer(false, Integer.MAX_VALUE), new ArrayList<>());
         assertTrue(executor.getTally().warnings().get(0).contains("did not finish loading"));
+    }
+
+    @Test
+    @DisplayName("Measuring waits until the released chunks have left memory, but not forever")
+    void testMeasurementWaitsForUnloads() {
+        int[] loaded = {100};
+        boolean[] stuck = {false};
+        List<Integer> loadedAtMeasure = new ArrayList<>();
+        MockPlatformAdapter server = new MockPlatformAdapter() {
+            @Override
+            public int getLoadedChunkCount(String dimension) {
+                if (!stuck[0] && loaded[0] > 100) loaded[0]--;
+                return loaded[0];
+            }
+        };
+        ExperimentPlan plan = new ChunkWorkloadPlanner().plan(
+                ExperimentSpec.builder().iterations(3).batchSize(5).holdTicks(2).settleTicks(2).build());
+
+        for (boolean chunksStayLoaded : new boolean[]{false, true}) {
+            stuck[0] = chunksStayLoaded;
+            loaded[0] = 100;
+            loadedAtMeasure.clear();
+            ChunkScenarioExecutor executor = new ChunkScenarioExecutor(plan, server.getChunkTicketManager(),
+                    (phase, iter) -> {
+                        if (phase == CheckpointPhase.FINAL_CLEANUP) return;
+                        if (phase != CheckpointPhase.BASELINE) loadedAtMeasure.add(loaded[0]);
+                        loaded[0] += 50;
+                    }, state -> { }, server);
+            int ticks = 0;
+            while (!executor.getStateMachine().getState().isTerminal() && ticks++ < 2000) {
+                executor.tick();
+            }
+            assertEquals(ExperimentState.COMPLETED, executor.getStateMachine().getState());
+            if (!chunksStayLoaded) {
+                assertEquals(List.of(100, 100, 100), loadedAtMeasure);
+            }
+        }
     }
 }

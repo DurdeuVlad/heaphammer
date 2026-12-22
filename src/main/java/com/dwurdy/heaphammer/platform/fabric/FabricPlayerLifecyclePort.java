@@ -7,6 +7,8 @@ import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.PlayerViewArea;
 import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -25,6 +27,8 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +46,7 @@ import java.util.function.Supplier;
  * "ServerPlayer" or "getPlayerList" by name only ever worked in the development environment.
  */
 public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 
@@ -49,6 +54,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
     private final Map<UUID, Transport> transports = new HashMap<>();
     private volatile RetentionTracker retentionTracker;
     private String lastJoinFailure;
+    private String loggedJoinFailure;
 
     public FabricPlayerLifecyclePort(Supplier<MinecraftServer> serverSupplier) {
         this.serverSupplier = serverSupplier;
@@ -78,8 +84,9 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
             if (playerList.getPlayer(profileId) == null) {
                 player.getAdvancements().stopListening();
                 ReflectivePlayerLifecyclePort.forgetPlayer(playerList, profileId);
-                return joinFailed(String.valueOf(error));
+                return joinFailed(error);
             }
+            LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", error);
         }
         transports.put(profileId, transport);
         // placeNewPlayer moves fresh players to the world spawn, so set the planned position again.
@@ -94,6 +101,16 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
     @Override
     public String lastJoinFailure() {
         return lastJoinFailure;
+    }
+
+    /** Every login of a run fails the same way, so the log names the guilty mod once and not hundreds of times. */
+    private UUID joinFailed(Throwable error) {
+        String reason = String.valueOf(error);
+        if (!reason.equals(loggedJoinFailure)) {
+            loggedJoinFailure = reason;
+            LOGGER.warn("A test login was refused. The mod that caused it is in this stack trace:", error);
+        }
+        return joinFailed(reason);
     }
 
     private UUID joinFailed(String reason) {
@@ -210,7 +227,13 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
     /** In-memory connection: packets queue in the channel instead of going over a socket. */
     private static final class Transport {
         private final Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        private final EmbeddedChannel channel = new EmbeddedChannel(connection);
+        private final EmbeddedChannel channel = new EmbeddedChannel(new ChannelInitializer<Channel>() {
+            @Override
+            protected void initChannel(Channel created) {
+                // Forge and other mods add their own handlers next to this one and look it up by name.
+                created.pipeline().addLast("packet_handler", connection);
+            }
+        });
 
         private void drain() {
             for (int i = 0; i < MAX_OUTBOUND_DRAIN_PER_CALL; i++) {

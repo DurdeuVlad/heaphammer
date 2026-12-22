@@ -12,8 +12,8 @@ import com.dwurdy.heaphammer.scenario.chunks.ChunkScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.entities.EntityScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.players.PlayerScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.soak.SoakScenarioExecutor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -25,7 +25,7 @@ import java.util.function.Function;
  * Orchestrator service managing experiment execution across server ticks.
  */
 public class ExperimentService {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-service");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-service");
 
     private final PlatformAdapter platform;
     private final SafetyCircuitBreaker circuitBreaker;
@@ -104,7 +104,8 @@ public class ExperimentService {
                     playerPort,
                     checkpoint,
                     completion,
-                    recoveryJournal
+                    recoveryJournal,
+                    platform::getTotalLoadedChunkCount
             );
         } else if (plan.spec().scenarioId().equals(ScenarioId.ENTITIES)
                 && plan.spec().entityProfile() != EntityWorkloadProfile.TRANSIENT) {

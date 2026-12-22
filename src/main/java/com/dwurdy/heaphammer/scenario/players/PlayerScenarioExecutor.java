@@ -9,9 +9,10 @@ import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.domain.PlayerAction;
 import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.UnloadWait;
 import com.dwurdy.heaphammer.scenario.WorkloadTally;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -22,10 +23,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 /** Tick-driven executor for authentic player login/logout lifecycle workloads. */
 public final class PlayerScenarioExecutor implements ScenarioExecutor {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final long PRELOAD_NANOS_PER_TICK = 40_000_000L;
 
     private final ExperimentPlan plan;
@@ -47,6 +49,8 @@ public final class PlayerScenarioExecutor implements ScenarioExecutor {
     private final WorkloadTally tally = new WorkloadTally();
     private Deque<int[]> chunksToPreload;
     private int preloadSettleTicks;
+    private final UnloadWait unloadWait;
+    private boolean started;
 
     public PlayerScenarioExecutor(
             ExperimentPlan plan,
@@ -54,7 +58,7 @@ public final class PlayerScenarioExecutor implements ScenarioExecutor {
             BiConsumer<CheckpointPhase, Integer> checkpointTrigger,
             Consumer<ExperimentState> completionCallback
     ) {
-        this(plan, port, checkpointTrigger, completionCallback, null);
+        this(plan, port, checkpointTrigger, completionCallback, null, () -> 0);
     }
 
     public PlayerScenarioExecutor(
@@ -62,13 +66,15 @@ public final class PlayerScenarioExecutor implements ScenarioExecutor {
             PlayerLifecyclePort port,
             BiConsumer<CheckpointPhase, Integer> checkpointTrigger,
             Consumer<ExperimentState> completionCallback,
-            CrashRecoveryJournal recoveryJournal
+            CrashRecoveryJournal recoveryJournal,
+            IntSupplier loadedChunks
     ) {
         this.plan = Objects.requireNonNull(plan, "plan must not be null");
         this.port = Objects.requireNonNull(port, "port must not be null");
         this.checkpointTrigger = Objects.requireNonNull(checkpointTrigger, "checkpointTrigger must not be null");
         this.completionCallback = Objects.requireNonNull(completionCallback, "completionCallback must not be null");
         this.recoveryJournal = recoveryJournal;
+        this.unloadWait = new UnloadWait(loadedChunks);
         this.stateMachine = new ExperimentStateMachine();
         this.budget = new ExecutionBudget(plan.spec().maxOperationsPerTick(), plan.spec().maxMillisPerTick());
     }
@@ -96,7 +102,11 @@ public final class PlayerScenarioExecutor implements ScenarioExecutor {
         budget.startTick();
         port.housekeepingTick();
         if (!baselineRecorded) {
-            if (preloadWorld()) return;
+            if (!started) {
+                unloadWait.begin();
+                started = true;
+            }
+            if (preloadWorld() || unloadWait.isWaiting()) return;
             checkpointTrigger.accept(CheckpointPhase.BASELINE, 0);
             baselineRecorded = true;
             stateMachine.transitionTo(ExperimentState.RUNNING, "Starting player iteration " + currentIteration);
@@ -107,6 +117,7 @@ public final class PlayerScenarioExecutor implements ScenarioExecutor {
                 settleTicksRemaining--;
                 return;
             }
+            if (unloadWait.isWaiting()) return;
             waitingForSettle = false;
             stateMachine.transitionTo(ExperimentState.MEASURING, "Measuring player iteration " + currentIteration);
             boolean warmup = currentIteration < plan.spec().warmupIterations();
