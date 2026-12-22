@@ -270,6 +270,9 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     @Override
     public List<String> getAvailableEntityTypes() {
         List<String> types = new ArrayList<>();
+        // Not SpawnEggItem.byId: Minecraft 1.16.5 leaves that method out of the dedicated server.
+        Set<EntityType<?>> typesWithEgg = new HashSet<>();
+        for (SpawnEggItem egg : SpawnEggItem.eggs()) typesWithEgg.add(egg.getType(null));
         for (ResourceLocation key : Registry.ENTITY_TYPE.keySet()) {
             EntityType<?> type = Registry.ENTITY_TYPE.get(key);
             // Only living mobs: a spawn egg is the registry's own marker for "a mob a player
@@ -279,7 +282,7 @@ public class FabricPlatformAdapter implements PlatformAdapter {
             // Water-only mobs are left out too: placed on land they suffocate during the hold,
             // and their death drops are entities HeapHammer never tracked.
             if (type != null && type.canSummon() && type != EntityType.PLAYER
-                    && SpawnEggItem.byId(type) != null
+                    && typesWithEgg.contains(type)
                     && SpawnPlacements.getPlacementType(type) != SpawnPlacements.Type.IN_WATER
                     && !isBoss(type)) {
                 types.add(key.toString());
