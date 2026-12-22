@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -48,8 +49,16 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
     private String lastJoinFailure;
     private String loggedJoinFailure;
 
+    private final BiConsumer<Object, Object> beforeLogin;
+
     public ReflectivePlayerLifecyclePort(Supplier<?> serverSupplier) {
+        this(serverSupplier, (connection, profile) -> { });
+    }
+
+    /** @param beforeLogin gets the connection and the profile before each login, to tell other mods about it */
+    public ReflectivePlayerLifecyclePort(Supplier<?> serverSupplier, BiConsumer<Object, Object> beforeLogin) {
         this.serverSupplier = serverSupplier;
+        this.beforeLogin = beforeLogin;
     }
 
     public void attach(RetentionTracker tracker) {
@@ -74,6 +83,11 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
         // test login refused by them would make this workload useless on every whitelisted server.
         Object connection = constructConnection();
         if (connection == null) return joinFailed("this Minecraft version has no compatible connection class");
+        try {
+            beforeLogin.accept(connection, profile);
+        } catch (RuntimeException | LinkageError error) {
+            return joinFailed(error);
+        }
         Object player = constructPlayer(server, level, profile, clientInformation);
         if (player == null) return joinFailed("this Minecraft version has no compatible player class");
 

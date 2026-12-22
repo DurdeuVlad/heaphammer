@@ -1,10 +1,18 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
 import com.dwurdy.heaphammer.domain.PlayerAction;
+import com.dwurdy.heaphammer.platform.LoginPreparation;
 import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.network.Connection;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerNegotiationEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 /** NeoForge entry point for the shared cross-version player lifecycle bridge. */
@@ -12,7 +20,14 @@ public final class NeoForgePlayerLifecyclePort implements PlayerLifecyclePort {
     private final ReflectivePlayerLifecyclePort delegate;
 
     public NeoForgePlayerLifecyclePort(Supplier<?> serverSupplier) {
-        this.delegate = new ReflectivePlayerLifecyclePort(serverSupplier);
+        this.delegate = new ReflectivePlayerLifecyclePort(serverSupplier, NeoForgePlayerLifecyclePort::negotiate);
+    }
+
+    /** A real login fires this event first. LuckPerms loads the player there and refuses whoever it does not know. */
+    private static void negotiate(Object connection, Object profile) {
+        List<Future<Void>> work = new ArrayList<>();
+        NeoForge.EVENT_BUS.post(new PlayerNegotiationEvent((Connection) connection, (GameProfile) profile, work));
+        LoginPreparation.await(work);
     }
 
     public void attach(com.dwurdy.heaphammer.diagnostics.RetentionTracker tracker) {
