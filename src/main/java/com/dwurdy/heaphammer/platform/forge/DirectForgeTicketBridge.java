@@ -8,6 +8,8 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.ForgeChunkManager;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.ModContainer;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -117,8 +119,23 @@ public final class DirectForgeTicketBridge implements ForgeTicketBridge {
             loadedBefore.put(id, new LongOpenHashSet(world.getChunkProvider().loadedChunks.keySet()));
         }
         ForgeChunkManager.forceChunk(((SharedTicket) ticket).ticket, new ChunkPos(chunkX, chunkZ));
-        world.getChunkProvider().provideChunk(chunkX, chunkZ);
+        loadChunk(world, chunkX, chunkZ);
         return true;
+    }
+
+    /**
+     * Loads or generates a chunk as the game itself: no active mod. Generation often reaches into a neighbour chunk, and
+     * Forge then warns that the mod running at that moment did it and should get a bug report.
+     */
+    static void loadChunk(WorldServer world, int chunkX, int chunkZ) {
+        Loader loader = Loader.instance();
+        ModContainer running = loader.activeModContainer();
+        loader.setActiveModContainer(null);
+        try {
+            world.getChunkProvider().provideChunk(chunkX, chunkZ);
+        } finally {
+            loader.setActiveModContainer(running);
+        }
     }
 
     @Override

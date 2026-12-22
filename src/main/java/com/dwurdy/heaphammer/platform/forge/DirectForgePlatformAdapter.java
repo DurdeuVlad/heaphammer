@@ -283,12 +283,26 @@ public class DirectForgePlatformAdapter extends ForgePlatformAdapter {
             if (persistent) living.enablePersistence();
         }
         entity.addTag(TEST_ENTITY_TAG);
-        if (!world.spawnEntity(entity)) return null;
 
+        // Known before it enters the world, because a test mob nobody knows is a leftover to remove.
         UUID id = entity.getUniqueID();
-        testEntities.computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet()).add(id);
+        Set<UUID> tracked = testEntities.computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet());
+        tracked.add(id);
+        if (!world.spawnEntity(entity)) {
+            tracked.remove(id);
+            return null;
+        }
         observe(entity.getClass().getName(), entity);
         return id;
+    }
+
+    /** True for a test mob that no current run spawned: a server crash cut its run short. */
+    public boolean isLeftover(Entity entity) {
+        if (!entity.getTags().contains(TEST_ENTITY_TAG)) return false;
+        for (Set<UUID> tracked : testEntities.values()) {
+            if (tracked.contains(entity.getUniqueID())) return false;
+        }
+        return true;
     }
 
     @Override

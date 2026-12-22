@@ -59,9 +59,16 @@ public class HhCommand1122 extends CommandBase {
 
         @Override
         public void tell(String text, char color, boolean toAdmins) {
-            send(text, color);
+            String[] parts = text.split("\n", 2);
+            // The game shows a notification to the console even when the console itself typed the command.
+            boolean shownByNotification = toAdmins && sender instanceof MinecraftServer;
+            if (!shownByNotification) {
+                send(text, color);
+            } else if (parts.length > 1) {
+                send(parts[1], color);
+            }
             if (toAdmins) {
-                notifyCommandListener(sender, HhCommand1122.this, 1, text.split("\n", 2)[0]);
+                notifyCommandListener(sender, HhCommand1122.this, 1, parts[0]);
             }
         }
 

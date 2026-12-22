@@ -172,7 +172,7 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
     public void loadChunk(String dimension, int chunkX, int chunkZ) {
         WorldServer world = DirectForgePlatformAdapter.world(dimension);
         if (world == null || world.getChunkProvider().getLoadedChunk(chunkX, chunkZ) != null) return;
-        world.getChunkProvider().provideChunk(chunkX, chunkZ);
+        DirectForgeTicketBridge.loadChunk(world, chunkX, chunkZ);
         DirectForgeTicketBridge.dropIfUnused(world, chunkX, chunkZ);
     }
 

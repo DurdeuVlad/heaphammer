@@ -108,8 +108,7 @@ public class HeapHammerForge {
     @SubscribeEvent
     public void onEntityJoin(EntityJoinWorldEvent event) {
         if (event.getWorld() instanceof WorldServer world
-                && event.getEntity().getTags().contains(DirectForgePlatformAdapter.TEST_ENTITY_TAG)
-                && !experimentService.isExperimentActive()
+                && platform.isLeftover(event.getEntity())
                 && ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
             event.getEntity().setDead();
             world.resetUpdateEntityTick();
