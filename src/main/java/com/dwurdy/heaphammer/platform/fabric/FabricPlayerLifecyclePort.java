@@ -25,6 +25,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +44,7 @@ import java.util.function.Supplier;
  * "ServerPlayer" or "getPlayerList" by name only ever worked in the development environment.
  */
 public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
+    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 
@@ -79,6 +82,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
                 ReflectivePlayerLifecyclePort.forgetPlayer(playerList, profileId);
                 return joinFailed(String.valueOf(error));
             }
+            LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", error);
         }
         transports.put(profileId, transport);
         // placeNewPlayer moves fresh players to the world spawn, so set the planned position again.
