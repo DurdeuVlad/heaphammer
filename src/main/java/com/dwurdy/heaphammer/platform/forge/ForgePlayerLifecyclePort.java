@@ -40,6 +40,7 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
     private final Map<UUID, Transport> transports = new HashMap<>();
     private volatile RetentionTracker retentionTracker;
     private String lastJoinFailure;
+    private String loggedJoinFailure;
 
     void attach(RetentionTracker tracker) {
         retentionTracker = tracker;
@@ -68,7 +69,7 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
             if (playerList.getPlayerByUUID(profileId) == null) {
                 world.getPlayerChunkMap().removePlayer(player);
                 world.removeEntity(player);
-                return joinFailed(String.valueOf(error));
+                return joinFailed(error);
             }
             LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", error);
         }
@@ -83,6 +84,16 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
     @Override
     public String lastJoinFailure() {
         return lastJoinFailure;
+    }
+
+    /** Every login of a run fails the same way, so the log names the guilty mod once and not hundreds of times. */
+    private UUID joinFailed(Throwable error) {
+        String reason = String.valueOf(error);
+        if (!reason.equals(loggedJoinFailure)) {
+            loggedJoinFailure = reason;
+            LOGGER.warn("A test login was refused. The mod that caused it is in this stack trace:", error);
+        }
+        return joinFailed(reason);
     }
 
     private UUID joinFailed(String reason) {

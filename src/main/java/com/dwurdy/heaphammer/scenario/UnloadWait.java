@@ -12,8 +12,10 @@ import java.util.function.IntSupplier;
  * the normal one from the next cycle on.
  */
 public final class UnloadWait {
-    /** Ends the wait after this long without a single chunk less (5 seconds). */
+    /** Ends the wait after this long without a single chunk less, once unloading has begun (5 seconds). */
     static final int MAX_STALLED_TICKS = 100;
+    /** Ends the wait when unloading has not even begun after this long (20 seconds): some mods delay it. */
+    static final int MAX_START_TICKS = 400;
     /** Ends the wait in any case (60 seconds). */
     static final int MAX_TICKS = 1200;
 
@@ -22,6 +24,7 @@ public final class UnloadWait {
     private int lowestCount = Integer.MAX_VALUE;
     private int ticks;
     private int stalledTicks;
+    private boolean unloading;
 
     public UnloadWait(IntSupplier loadedChunks) {
         this.loadedChunks = loadedChunks;
@@ -37,10 +40,11 @@ public final class UnloadWait {
         int loaded = loadedChunks.getAsInt();
         if (loaded > normalCount && ticks++ < MAX_TICKS) {
             if (loaded < lowestCount) {
+                unloading = lowestCount != Integer.MAX_VALUE;
                 lowestCount = loaded;
                 stalledTicks = 0;
             }
-            if (stalledTicks++ < MAX_STALLED_TICKS) {
+            if (stalledTicks++ < (unloading ? MAX_STALLED_TICKS : MAX_START_TICKS)) {
                 return true;
             }
         }
@@ -48,6 +52,7 @@ public final class UnloadWait {
         lowestCount = Integer.MAX_VALUE;
         ticks = 0;
         stalledTicks = 0;
+        unloading = false;
         return false;
     }
 }
