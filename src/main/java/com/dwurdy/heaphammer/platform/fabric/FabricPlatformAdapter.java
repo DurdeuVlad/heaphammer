@@ -4,6 +4,7 @@ import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.domain.PlatformCapabilities;
 import com.dwurdy.heaphammer.domain.PlatformCapability;
 import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
+import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import com.dwurdy.heaphammer.platform.EntityLifecyclePort;
@@ -13,6 +14,7 @@ import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.RetentionObservationPort;
 import com.dwurdy.heaphammer.platform.WorldStoreMetricsPort;
 import com.google.common.collect.Iterables;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -21,6 +23,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
 
 import net.minecraft.core.BlockPos;
@@ -36,12 +39,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -56,6 +61,8 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     private final FabricPlayerLifecyclePort playerLifecyclePort;
     private final FabricEntityLifecyclePort entityLifecyclePort;
     private final EventMetricsCounter eventMetrics = new EventMetricsCounter();
+    private volatile RetentionTracker retentionTracker;
+    private final AtomicLong chunkUnloads = new AtomicLong();
     private long serverTickCounter = 0;
 
     public FabricPlatformAdapter(Supplier<MinecraftServer> serverSupplier) {
@@ -65,6 +72,10 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         this.entityLifecyclePort = new FabricEntityLifecyclePort(serverSupplier);
         eventMetrics.recordRegistration("fabric:ServerTickEvents.END_SERVER_TICK");
 
+        ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+            chunkUnloads.incrementAndGet();
+            observe(RetentionObservationPort.UNLOADED_CHUNK, chunk);
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server == serverSupplier.get()) {
                 serverTickCounter++;
@@ -132,6 +143,23 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     public int getLoadedChunkCount(String dimension) {
         ServerLevel level = getLevel(dimension);
         return level != null ? level.getChunkSource().getLoadedChunksCount() : 0;
+    }
+
+    @Override
+    public boolean isChunkLoaded(String dimension, int chunkX, int chunkZ) {
+        ServerLevel level = getLevel(dimension);
+        return level == null || level.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
+    }
+
+    @Override
+    public void keepDimensionTicking(String dimension) {
+        ServerLevel level = getLevel(dimension);
+        if (level != null) level.resetEmptyTime();
+    }
+
+    @Override
+    public long getChunkUnloadCount() {
+        return chunkUnloads.get();
     }
 
     @Override
@@ -211,10 +239,15 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         return java.util.Optional.of(tracker -> {
             playerLifecyclePort.attach(tracker);
             entityLifecyclePort.attach(tracker);
+            retentionTracker = tracker;
         });
     }
 
     public static final String TEST_ENTITY_TAG = "heaphammer:test";
+    private static final TagKey<EntityType<?>> COMMON_BOSSES =
+            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("c:bosses"));
+    private static final TagKey<EntityType<?>> FORGE_BOSSES =
+            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("forge:bosses"));
     private final Map<String, Set<UUID>> testEntitiesByDimension = new ConcurrentHashMap<>();
     // Position -> block we placed there. Block is a registry singleton, so holding it is not a
     // world reference; it lets removal skip a position whose block changed since placement.
@@ -233,12 +266,21 @@ public class FabricPlatformAdapter implements PlatformAdapter {
             // and their death drops are entities HeapHammer never tracked.
             if (type != null && type.canSummon() && type != EntityType.PLAYER
                     && SpawnEggItem.byId(type) != null
-                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER) {
+                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER
+                    && !isBoss(type)) {
                 types.add(key.toString());
             }
         }
         Collections.sort(types);
         return types;
+    }
+
+    /**
+     * Modded bosses join the vanilla ones the planner leaves out: they show boss bars to every
+     * player and can change the world around them. Mods mark them with these shared tags.
+     */
+    private static boolean isBoss(EntityType<?> type) {
+        return type.is(COMMON_BOSSES) || type.is(FORGE_BOSSES);
     }
 
     @Override
@@ -278,6 +320,7 @@ public class FabricPlatformAdapter implements PlatformAdapter {
 
         UUID uuid = entity.getUUID();
         testEntitiesByDimension.computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet()).add(uuid);
+        observe(entity.getClass().getName(), entity);
         return uuid;
     }
 
@@ -389,7 +432,7 @@ public class FabricPlatformAdapter implements PlatformAdapter {
      * position while that block is still there. Without one (crash-journal recovery after a
      * restart), only clears it if it still holds a block entity.
      */
-    private static boolean clearTestBlock(ServerLevel level, BlockPos pos, Block expected) {
+    private boolean clearTestBlock(ServerLevel level, BlockPos pos, Block expected) {
         BlockState current = level.getBlockState(pos);
         if (current.isAir()) {
             return false;
@@ -398,7 +441,16 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         if (!ours) {
             return false;
         }
-        return level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        boolean cleared = level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        if (cleared && blockEntity != null) observe(blockEntity.getClass().getName(), blockEntity);
+        return cleared;
+    }
+
+    /** Remembers, weakly, an object that must be gone after the next garbage collection. */
+    private void observe(String className, Object value) {
+        RetentionTracker tracker = retentionTracker;
+        if (tracker != null) tracker.observe(className, value);
     }
 
     @Override
@@ -439,11 +491,17 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         MinecraftServer server = serverSupplier.get();
         if (server != null) {
             for (ServerLevel level : server.getAllLevels()) {
+                // Collected first: discarding while walking the live list throws, which made
+                // /hh cleanup fail exactly when there was something to clean.
+                List<Entity> leftovers = new ArrayList<>();
                 for (Entity entity : level.getAllEntities()) {
-                    if (entity.getTags().contains(TEST_ENTITY_TAG)) {
-                        entity.discard();
-                        cleaned++;
+                    if (entity != null && entity.getTags().contains(TEST_ENTITY_TAG)) {
+                        leftovers.add(entity);
                     }
+                }
+                for (Entity entity : leftovers) {
+                    entity.discard();
+                    cleaned++;
                 }
             }
         }
