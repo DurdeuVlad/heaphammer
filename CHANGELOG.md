@@ -30,7 +30,7 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - **Forge 1.16.5 never started**: the jar was Java 17 bytecode and Forge 1.16.5 runs on Java 8. Both 1.16.5 jars are Java 8 bytecode now.
 - **`/hh run entities` crashed Fabric 1.16.5 servers** with `NoSuchMethodError`: it called a method that only the client has.
 - **Forge 1.12.2 and 1.7.10 only started when another mod brought slf4j**, and their mob, block and login tests changed nothing in the world. They start alone and do real work now. Logging uses log4j, which every Minecraft version ships.
-- **LuckPerms on Forge and NeoForge refused every test login**, because the pre-login event it loads the player in was never fired.
+- **LuckPerms on Forge refused every test login**, and on NeoForge did not know the test players, because the login step in which it loads a player was skipped.
 - When another mod refuses a test login, the log shows its stack trace once.
 - One jump in memory on a freshly started server is INCONCLUSIVE, not SUSPICIOUS.
 - Bosses from other mods are left out of the mob pool through the common boss tags.

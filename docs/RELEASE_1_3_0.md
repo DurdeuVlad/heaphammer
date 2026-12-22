@@ -24,7 +24,7 @@ Up to 1.2.4 several of the older jars did not work on a real server. Now all ten
 - **Leaks that were reported as PASS.** Chunk tests ran next to the world spawn or the player, where chunks never unload, and released their tickets before the chunks had finished loading. The mob test used 9 mobs per cycle, too few to notice a mod that keeps all of them.
 - **Clean servers reported as SUSPICIOUS.** Garbage was measured when the JVM ignores collection requests (`-XX:+DisableExplicitGC`, part of Aikar's flags), and memory that the server frees late was read as growth.
 - **Login test on NeoForge failed beside KubeJS and other mods that send data at login**, and each refused login left about 3 MB behind without a word. Logins now work, refused ones are cleaned up and reported with their reason.
-- **LuckPerms on Forge and NeoForge refused every test login**, because HeapHammer skipped the step in which it loads the player. Test logins now go through that step like real ones.
+- **LuckPerms on Forge refused every test login**, and on NeoForge did not know the test players, because HeapHammer skipped the step in which it loads a player. Test logins now go through that step like real ones.
 - When another mod refuses a test login, the log shows which one.
 - **Clean, freshly started servers reported as SUSPICIOUS** because Minecraft filled a cache once. One jump is no longer called a leak: the verdict is INCONCLUSIVE and asks you to run the test again.
 - **Chunk and login tests measured while released chunks were still queued for unloading**, which looked like growth on a busy server. A cycle is now measured once the chunks are gone.
