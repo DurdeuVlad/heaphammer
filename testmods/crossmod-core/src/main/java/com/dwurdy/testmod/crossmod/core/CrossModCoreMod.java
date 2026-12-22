@@ -6,15 +6,15 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 /**
  * Mod A: Core event bus provider.
  * Passes clean memory checks when tested in isolation because it holds no chunk references on its own.
  */
 public class CrossModCoreMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-CrossModCore");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-CrossModCore");
 
     @Override
     public void onInitialize() {

@@ -9,8 +9,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * deliberately failing to listen to CHUNK_UNLOAD.
  */
 public class ChunkCacheLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-ChunkCache");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-ChunkCache");
     private static final Map<ChunkPos, RetainedChunkEntry> CACHE = new ConcurrentHashMap<>();
     private static final AtomicBoolean LEAK_ENABLED = new AtomicBoolean(true);
 
