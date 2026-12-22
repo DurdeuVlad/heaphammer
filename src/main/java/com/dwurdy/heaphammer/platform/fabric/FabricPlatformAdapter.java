@@ -18,6 +18,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -194,6 +197,19 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     public boolean isServerReady() {
         MinecraftServer server = serverSupplier.get();
         return server != null && server.isRunning();
+    }
+
+    @Override
+    public void tellOperators(String message) {
+        MinecraftServer server = serverSupplier.get();
+        if (server == null) return;
+        server.execute(() -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.hasPermissions(2)) {
+                    player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
+                }
+            }
+        });
     }
 
     @Override
