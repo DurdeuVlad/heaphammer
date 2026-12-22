@@ -26,8 +26,8 @@ import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.nio.file.Paths;
 
@@ -36,7 +36,7 @@ import java.nio.file.Paths;
 @Mod(modid = HeapHammerForge.MOD_ID, name = "HeapHammer", acceptableRemoteVersions = "*")
 public class HeapHammerForge {
     public static final String MOD_ID = "heaphammer";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
     private DirectForgePlatformAdapter platform;
     private ExperimentService experimentService;

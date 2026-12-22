@@ -125,4 +125,14 @@ class LegacyHeapHammerCommandsTest {
         assertEquals(Arrays.asList("--batch="), LegacyHeapHammerCommands.complete(new String[]{"run", "chunks", "--b"}));
         assertTrue(LegacyHeapHammerCommands.complete(new String[]{"version", "x"}).isEmpty());
     }
+
+    @Test
+    @DisplayName("Every command that Tab offers is in /hh help")
+    void helpCoversEveryCommand() {
+        String help = HelpText.overview();
+        for (String command : LegacyHeapHammerCommands.complete(new String[]{""})) {
+            boolean shared = Arrays.asList("help", "plan", "run", "abort", "cancel").contains(command);
+            assertTrue(shared || help.contains("/hh " + command), "/hh help does not mention /hh " + command);
+        }
+    }
 }

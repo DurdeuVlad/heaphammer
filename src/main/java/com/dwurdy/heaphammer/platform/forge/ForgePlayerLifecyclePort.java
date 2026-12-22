@@ -21,8 +21,8 @@ import net.minecraft.server.management.PlayerList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.WorldServer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,7 +33,7 @@ import java.util.UUID;
 
 /** Test logins on Forge 1.12.2, through the server's own login and logout code. */
 public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 

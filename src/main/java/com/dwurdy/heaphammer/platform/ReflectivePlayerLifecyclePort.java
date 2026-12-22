@@ -2,8 +2,8 @@ package com.dwurdy.heaphammer.platform;
 
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.PlayerAction;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * respawn, and disconnect path when the running version exposes it.
  */
 public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final String[] PLAYER_CLASS_NAMES = {
             "net.minecraft.server.level.ServerPlayer",

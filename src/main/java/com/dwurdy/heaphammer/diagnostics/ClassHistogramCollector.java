@@ -1,7 +1,7 @@
 package com.dwurdy.heaphammer.diagnostics;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import javax.management.MBeanServer;
 import javax.management.ObjectName;
@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * Collects and parses JVM class histograms via the platform DiagnosticCommand MBean (Section 15.6).
  */
 public class ClassHistogramCollector {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ClassHistogramCollector.class);
+    private static final Logger LOGGER = LogManager.getLogger(ClassHistogramCollector.class);
 
     private static final Pattern ENTRY_PATTERN = Pattern.compile("^\\s*(\\d+):\\s+(\\d+)\\s+(\\d+)\\s+(\\S+)");
     private static final Pattern TOTAL_PATTERN = Pattern.compile("^Total\\s+(\\d+)\\s+(\\d+)");

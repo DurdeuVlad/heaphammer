@@ -18,8 +18,8 @@ import com.dwurdy.heaphammer.scenario.blockentities.BlockEntityScenarioPlanner;
 import com.dwurdy.heaphammer.scenario.chunks.ChunkWorkloadPlanner;
 import com.dwurdy.heaphammer.scenario.entities.EntityScenarioPlanner;
 import com.dwurdy.heaphammer.scenario.players.PlayerScenarioPlanner;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -83,7 +83,7 @@ public class LegacyHeapHammerCommands {
             "--include-mod=", "--iterations=", "--logins-per-cycle=", "--profile=persistent", "--radius=", "--seed=",
             "--settle=", "--strategy=", "--warmup=");
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-commands");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-commands");
     private static final String STARTED_HINT = "\nThe verdict appears here when it is done. /hh status shows the progress.";
 
     private final PlatformAdapter platform;
