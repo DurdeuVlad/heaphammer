@@ -7,6 +7,9 @@ import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
 import com.google.common.collect.Iterables;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -220,6 +223,19 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     }
 
     @Override
+    public void tellOperators(String message) {
+        MinecraftServer server = serverSupplier.get();
+        if (server == null) return;
+        server.execute(() -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.hasPermissions(2)) {
+                    player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
+                }
+            }
+        });
+    }
+
+    @Override
     public List<String> getAvailableEntityTypes() {
         List<String> types = new ArrayList<>();
         for (ResourceLocation key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
@@ -256,7 +272,8 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         // getChunk loads the chunk if needed; Level#getHeight would return the bottom of the
         // world for an unloaded chunk.
         ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
-        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        // Leaves count: below a tree the test block would have to replace them, which it refuses.
+        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
     }
 
     @Override

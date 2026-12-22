@@ -18,6 +18,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -196,6 +199,19 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     }
 
     @Override
+    public void tellOperators(String message) {
+        MinecraftServer server = serverSupplier.get();
+        if (server == null) return;
+        server.execute(() -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.hasPermissions(2)) {
+                    player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
+                }
+            }
+        });
+    }
+
+    @Override
     public PlatformCapabilities getCapabilities() {
         return PlatformCapabilities.builder()
                 .supported(PlatformCapability.PLAYER_LIFECYCLE)
@@ -289,7 +305,8 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         // getChunk loads the chunk if needed; Level#getHeight would return the bottom of the
         // world for an unloaded chunk.
         ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
-        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        // Leaves count: below a tree the test block would have to replace them, which it refuses.
+        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
     }
 
     @Override
