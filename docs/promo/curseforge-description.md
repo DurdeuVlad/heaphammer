@@ -15,6 +15,7 @@
 
 *   Minimap and land-claim mods that keep chunk data after the chunk unloads.
 *   Damage-indicator and entity-tracking mods that never forget a dead mob.
+*   Mods that keep every player who logged out or respawned.
 *   Tech mods whose machines stay registered after they are broken.
 *   Leaks that only happen with two specific mods together, the hardest ones to find by testing mods one at a time.
 
@@ -25,8 +26,9 @@ Drop the jar in the server's `mods` folder and restart. Then, from the console o
 ```
 /hh doctor
 /hh run chunks
-/hh report show last
 ```
+
+The verdict appears in the console and in the chat of every operator after a minute or two. If your server has just started, run the test twice: Minecraft still fills its caches during the first one.
 
 Hunting a leak after a pack update? Run the same test on the old and the new pack, then `/hh report diff <runA> <runB>`.
 
@@ -34,12 +36,14 @@ Hunting a leak after a pack update? Run the same test on the old and the new pac
 
 On a real dedicated server, the plain `/hh run chunks` gives a clean server +0.03 MB per cycle and a PASS. With a test mod that keeps every unloaded chunk, the same command gives +5.65 MB per cycle and SUSPICIOUS, and names what stayed: 851 of 851 chunks. A mod that keeps every dead mob adds only 0.53 MB per cycle, which heap numbers alone would miss. HeapHammer counts the mobs and reports 320 of 320.
 
+It also works beside the mods you already run. We tested it in packs of 198 mods (NeoForge 1.21.1, with a real player online), 113 mods (Forge 1.20.1), 24 mods (Forge 1.12.2) and 11 mods (Forge 1.7.10). In the two old packs it found a real leak in an installed mod that kept every respawned player in memory.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | <code>/hh doctor</code> | Server readiness, loaded chunks, leftover test tickets |
-| <code>/hh run chunks / entities / blockentities</code> | Run a stress workload |
+| <code>/hh run chunks / entities / blockentities / players</code> | Run a stress workload |
 | <code>/hh status</code> / <code>/hh stop</code> / <code>/hh cleanup</code> | Watch, abort, clean up |
 | <code>/hh report list / show &lt;id or last&gt;</code> | Slope, R², verdict and rationale |
 | <code>/hh report diff &lt;runA&gt; &lt;runB&gt;</code> | Compare two runs and their environments |
@@ -55,14 +59,16 @@ Oversized runs are refused before they start, and the message names the config k
 
 ## Supported versions
 
-| Minecraft | Fabric | NeoForge | Forge |
-| --- | --- | --- | --- |
-| 1.21.1 | Yes | Yes | |
-| 1.20.1 | Yes | | Yes |
-| 1.18.2 | Yes | | Yes |
-| 1.16.5 | Yes | | Yes |
-| 1.12.2 | | | Yes |
-| 1.7.10 | | | Yes |
+| Minecraft | Fabric | NeoForge | Forge | Java |
+| --- | --- | --- | --- | --- |
+| 1.21.1 | Yes | Yes | | 21 |
+| 1.20.1 | Yes | | Yes | 17 |
+| 1.18.2 | Yes | | Yes | 17 |
+| 1.16.5 | Yes | | Yes | 8 or newer (Forge: 8) |
+| 1.12.2 | | | Yes | 8 |
+| 1.7.10 | | | Yes | 8 |
+
+Every jar runs all four tests on a real dedicated server before we release it.
 
 Server-side only. License: LGPL-3.0, free to include in any modpack.
 

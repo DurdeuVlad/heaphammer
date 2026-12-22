@@ -255,11 +255,11 @@ jobs:
             echo ""
             echo "#### Highlights & Changes"
             # Filter out merge commits, branch merges, and automated sync noise for a clean player/admin changelog
-            CLEAN_LOG=$(grep -v -E -- '^-\s*(Merge pull request|Merge branch|Merge HeapHammer|merge\(release\)|chore\(sync\)|chore\(release\))' CHANGELOG.md | head -n 35 || true)
+            CLEAN_LOG=$(grep -v -E -- '^-\s*(Merge pull request|Merge branch|Merge HeapHammer|merge\(release\)|chore\(sync\)|chore\(release\))' CHANGELOG.md | head -n 200 || true)
             if [ -n "$CLEAN_LOG" ]; then
               echo "$CLEAN_LOG"
             else
-              cat CHANGELOG.md | head -n 35
+              head -n 200 CHANGELOG.md
             fi
             echo ""
             echo "---"
