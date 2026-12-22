@@ -8,6 +8,7 @@ import com.dwurdy.heaphammer.platform.PlayerViewArea;
 import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkConstants;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -207,6 +209,12 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
     private static final class Transport {
         private final Connection connection = new Connection(PacketFlow.SERVERBOUND);
         private final EmbeddedChannel channel = new EmbeddedChannel(connection);
+
+        private Transport() {
+            // Forge notes on the channel during the handshake whether the client has Forge, and the
+            // login fails without that note. A test player is a client without mods.
+            channel.attr(AttributeKey.<String>valueOf("fml:netversion")).set(NetworkConstants.NOVERSION);
+        }
 
         private void drain() {
             for (int i = 0; i < MAX_OUTBOUND_DRAIN_PER_CALL; i++) {
