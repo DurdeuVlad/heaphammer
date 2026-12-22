@@ -10,7 +10,7 @@
 
 **Deterministic Minecraft server stress testing and retained-memory regression detection.**
 
-[![Release](https://img.shields.io/badge/release-v1.1.1-orange.svg?style=flat-square)](https://github.com/DurdeuVlad/heaphammer/releases)
+[![Release](https://img.shields.io/badge/release-v1.3.0-orange.svg?style=flat-square)](https://github.com/DurdeuVlad/heaphammer/releases)
 [![CurseForge](https://img.shields.io/badge/CurseForge-HeapHammer-F16436?style=flat-square&logo=curseforge&logoColor=white)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1687734?style=flat-square&logo=curseforge&logoColor=white&color=F16436&label=downloads)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
 [![CI](https://github.com/DurdeuVlad/heaphammer/actions/workflows/ci.yml/badge.svg)](https://github.com/DurdeuVlad/heaphammer/actions/workflows/ci.yml)
@@ -131,7 +131,7 @@ HeapHammer is intended to run server-side; connecting players do not need the mo
 ### 1. Install
 Download the compiled JAR from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/heaphammer) or [GitHub Releases](https://github.com/DurdeuVlad/heaphammer/releases) and place it into your server's `mods/` directory:
 ```bash
-cp heaphammer-1.1.1.jar /path/to/server/mods/
+cp heaphammer-*.jar /path/to/server/mods/
 ```
 
 ### 2. Run Stress Test
@@ -140,36 +140,37 @@ Run from server console (or in-game with OP Level 2):
 # 1. Verify server health and chunk status
 /hh doctor
 
-# 2. Run a 5-cycle spiral chunk test (10 chunks/batch, radius 8)
-/hh run chunks --iterations=5 --batch=10 --radius=8 --strategy=spiral --explicit-gc=true
+# 2. Run the chunk test. The defaults give a verdict you can trust: 8 cycles, the first 2
+#    ignored as warm-up, 40 chunks each, a full GC before every measurement
+/hh run chunks
 
 # 3. View the verdict and slope
 /hh report show last
 ```
 
 ### 3. Read the Output
-HeapHammer prints a clear, statistical diagnostic report:
+HeapHammer prints a short report. This one comes from a test mod that keeps every unloaded chunk:
 
 ```text
-=== HeapHammer Report: run-2026-09-07-120401 ===
+=== HeapHammer Report: hh-20261221-235240-4912 ===
 Status: COMPLETED | Verdict: SUSPICIOUS
-Duration: 45s | Checkpoints: 10
-Slope: +10.56 MB/cycle (R² = 0.99)
-Net Delta: +52.80 MB
-Rationale: Retained memory slope indicates linear accumulation across cycles
-Canonical Replay: /hh run chunks --seed=42 --center=0,0 --radius=8 --iterations=5 --batch=10 --strategy=spiral --explicit-gc=true
-
---- JVM Class Histogram (Top Retained Roots) ---
-#1 net.minecraft.world.level.chunk.LevelChunk: 84 instances (+18.48 MB)
-#2 net.minecraft.world.level.block.entity.BlockEntity: 340 instances (+4.12 MB)
-#3 com.example.leakingmod.StaticChunkCache: 84 entries (+2.10 MB)
+Duration: 32s | Checkpoints: 10
+Slope: 5.65 MB/cycle (R² = 1.00)
+Net Delta: 47.60 MB
+Rationale: SUSPICIOUS: 108.9 objects per cycle stay in memory after they should be gone (R² = 1.00): 851 of 851 LevelChunk. Heap trend: +5.65 MB/cycle.
 ```
 
 ### 4. Verdicts Explained
-- **`PASS`**: Retained memory returned cleanly to baseline ($\text{slope} \le 1.0\text{ MB/cycle}$).
+- **`PASS`**: Retained memory stays flat from cycle to cycle. A clean server measures under 0.2 MB per cycle.
 - **`PASS (PLATEAU)`**: Initial cache warming that leveled off safely across subsequent cycles.
-- **`SUSPICIOUS`**: Memory steadily accumulated every cycle ($\text{slope} > 2.0\text{ MB/cycle}$, $R^2 > 0.90$). An active leak exists!
-- **`FAIL`**: Leftover chunk tickets or test entities were detected after cleanup.
+- **`SUSPICIOUS`**: Memory grew in every cycle, by more than 5 MB per cycle on a straight line ($R^2 \ge 0.70$, at least 4 measured cycles), or chunks, mobs, block entities or players that should be gone pile up in memory. In that case the text names them, for example `851 of 851 LevelChunk`. Something is leaking.
+- **`INCONCLUSIVE`**: The run cannot tell, and the text says why and what to run next. The usual reasons: slow but steady growth of 0.5 to 5 MB per cycle (repeat with a larger `--batch`: a leak grows with it, warm-up does not), no garbage collection before the measurements, too few cycles, or a workload whose every operation was refused.
+- **`CLEANUP_FAILED`**: Leftover chunk tickets or test entities were detected after cleanup.
+
+The report also lists warnings (mods that refused or broke a test operation) and the five classes that grew most.
+
+### 5. Server Flags That Matter
+Many hosts use Aikar's flags, which contain `-XX:+DisableExplicitGC`. HeapHammer notices when the server ignores its garbage collection request and collects another way, so you do not have to change your flags.
 
 ---
 
@@ -179,7 +180,7 @@ When your modpack has a memory leak, use HeapHammer to pinpoint the culprit mod:
 
 ```text
 [Step 1: Baseline Run]          [Step 2: Add Suspect Mod]       [Step 3: Compare Diff]
-/hh run chunks --iterations=5 ─> Add/update suspect mod     ─> /hh report diff <runA> <runB>
+/hh run chunks                ─> Add/update suspect mod     ─> /hh report diff <runA> <runB>
 (Saved: run-01, Verdict: PASS)   /hh rerun run-01              Shows exact slope delta
                                  (Saved: run-02)               and culprit class!
 ```
@@ -255,10 +256,10 @@ Execute via `/hh` in-game or `hh` directly from the dedicated server console:
 | Command | Description | Example |
 |---|---|---|
 | `hh doctor` | Checks server readiness, loaded chunks, and ticket health. | `hh doctor` |
-| `hh run chunks [flags]` | Executes deterministic chunk churn workload. | `hh run chunks --iterations=5 --batch=10 --radius=8 --strategy=spiral` |
-| `hh run entities [flags]` | Executes entity lifecycle stress workload. | `hh run entities --iterations=5 --batch=50 --hold=20` |
+| `hh run chunks [flags]` | Executes deterministic chunk churn workload. | `hh run chunks --batch=40 --radius=8 --strategy=spiral` |
+| `hh run entities [flags]` | Executes entity lifecycle stress workload. | `hh run entities --batch=50 --hold=20` |
 | `hh run entities --profile=...` | Runs persistent or capability-gated unticked-ring entity profiles. | `hh run entities --profile=persistent --diagnostics=world-store` |
-| `hh run blockentities [flags]` | Executes block entity placement and destruction stress. | `hh run blockentities --iterations=5 --batch=20` |
+| `hh run blockentities [flags]` | Executes block entity placement and destruction stress. | `hh run blockentities --batch=20` |
 | `hh run players [flags]` | Exercises real test-player login/logout lifecycle actions where supported. | `hh run players --logins-per-cycle=5 --actions=join,respawn,quit` |
 | `hh run ... --duration=... --interval=...` | Repeats bounded workload bursts for a finite soak schedule. | `hh run chunks --duration=10m --interval=30s` |
 | `hh status` | Displays active test progress, current cycle, and tickets. | `hh status` |
@@ -292,14 +293,17 @@ HeapHammer is specifically engineered for safe execution on live staging and pro
    - Strict alphanumeric whitelist validation (`^[a-zA-Z0-9_-]{1,64}$`) on `ExperimentId` completely neutralizes directory traversal (`../`) vulnerabilities in report loading and replay pipelines.
 
 ### Key Command Flags
-- `--iterations=<int>`: Number of test cycles (default: `5`).
-- `--batch=<int>`: Chunks or entities exercised per batch (default: `9`).
-- `--center=<x>,<z>`: Workload center. Chunk coordinates for `chunks`; block coordinates for `entities`, `blockentities` and `players` (default: your position).
+- `--iterations=<int>`: Number of test cycles (default: `8`).
+- `--warmup=<int>`: First cycles to leave out of the verdict (default: `2`, or `0` when you set `--iterations` yourself).
+- `--batch=<int>`: Chunks, entities or block entities per cycle (default: `40`). `players` uses `--logins-per-cycle` instead.
+- `--dimension=<id>`: Dimension to test in, for example `minecraft:the_nether` (default: where you are, or the overworld from the console).
+- `--center=<x>,<z>`: Workload center. Chunk coordinates for `chunks`; block coordinates for `entities`, `blockentities` and `players` (default: your position; `chunks` starts at least 48 chunks east of you, because chunks near players or the world spawn never unload and would hide a leak).
 - `--radius=<int>`: Radius around the center: chunks for `chunks` (default: `6`), blocks for `entities` (default: `24`).
 - `--strategy=<name>`: `SPIRAL`, `RING`, `RANDOM_WALK`, `HOTSPOT_CHURN`, `GRID_SWEEP`.
 - `--hold=<ticks>`: Ticks to keep chunks or entities loaded, once per cycle (default: `20`).
 - `--settle=<ticks>`: Ticks to wait for chunk eviction after releasing tickets (default: `40`).
-- `--explicit-gc=<bool>`: Run JVM garbage collection at cycle checkpoints (default: `false`).
+- `--explicit-gc=<bool>`: Run JVM garbage collection at cycle checkpoints (default: `true`). The server pauses for each collection: a fraction of a second on a small server, a few seconds with a large pack. Without it the measurements contain garbage and the verdict is always `INCONCLUSIVE`.
+- `--diagnostics=<list>`: Extra evidence to collect (default: `retention,histogram`: count the test objects that stay in memory, and list the classes that grew most). `none` turns it off.
 - `--seed=<long>`: Custom seed for repeatable sequence generation.
 
 ---
@@ -322,7 +326,7 @@ HeapHammer uses **Hexagonal Architecture (Ports & Adapters)**. The core domain, 
 
 ## Documentation & Building
 
-- **Build Mod**: `./gradlew test build buildTestmods` (86 tests pass)
+- **Build Mod**: `./gradlew test build buildTestmods` (Fabric), `cd loaders/neoforge && ../../gradlew build` (NeoForge)
 - **Documentation Hub**: [docs/README.md](docs/README.md)
 - **Case Studies & Benchmarks**: [docs/CASE_STUDIES.md](docs/CASE_STUDIES.md)
 - **Architecture & Version Ports**: [docs/MULTI_VERSION_ARCHITECTURE.md](docs/MULTI_VERSION_ARCHITECTURE.md)

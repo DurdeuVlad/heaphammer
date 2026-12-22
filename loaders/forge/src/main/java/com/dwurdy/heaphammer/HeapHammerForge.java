@@ -4,6 +4,8 @@ import com.dwurdy.heaphammer.application.ExperimentService;
 import com.dwurdy.heaphammer.application.ReplayService;
 import com.dwurdy.heaphammer.command.HeapHammerCommands;
 import com.dwurdy.heaphammer.detection.CleanupValidator;
+import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
+import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 import com.dwurdy.heaphammer.metrics.CheckpointService;
 import com.dwurdy.heaphammer.metrics.JvmMetricsCollector;
 import com.dwurdy.heaphammer.metrics.MinecraftMetricsCollector;
@@ -13,15 +15,19 @@ import com.dwurdy.heaphammer.platform.forge.ForgeChunkTicketManager;
 import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.nio.file.Paths;
 
@@ -32,7 +38,7 @@ import java.nio.file.Paths;
 @Mod(HeapHammerForge.MOD_ID)
 public class HeapHammerForge {
 	public static final String MOD_ID = "heaphammer";
-	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
 	private volatile MinecraftServer currentServer = null;
 
@@ -47,6 +53,8 @@ public class HeapHammerForge {
 	public HeapHammerForge() {
 		LOGGER.info("Initializing HeapHammer (com.dwurdy.heaphammer, Forge)...");
 
+		// Load or generate configuration from config/heaphammer.json
+		ConfigManager.load(Paths.get(HeapHammerConfig.DEFAULT_CONFIG_PATH));
 
 		DirectForgeTicketBridge bridge = new DirectForgeTicketBridge(() -> currentServer);
 		ForgeChunkTicketManager ticketManager = new ForgeChunkTicketManager(bridge);
@@ -76,6 +84,35 @@ public class HeapHammerForge {
 		gameBus.addListener((ServerStartingEvent event) -> {
 			currentServer = event.getServer();
 			platform.setServerReady(true);
+		});
+
+		gameBus.addListener((ServerStartedEvent event) -> {
+			boolean autoCleanup = ConfigManager.getActiveConfig().isAutoCleanupOnStartup();
+			if (autoCleanup || experimentService.getRecoveryJournal().hasInterruptedRun()) {
+				LOGGER.info("Executing startup failure recovery and orphaned test state sweep...");
+				int cleaned = experimentService.getRecoveryJournal().recoverIfInterrupted(platform);
+				if (cleaned > 0) {
+					LOGGER.info("Startup recovery successfully cleaned up {} leftover test objects.", cleaned);
+				}
+			}
+		});
+
+		// Mobs of a run that a server crash cut short come back with their chunk, which can be long
+		// after startup. Keep them out of the world.
+		gameBus.addListener((EntityJoinWorldEvent event) -> {
+			if (event.loadedFromDisk() && !event.getWorld().isClientSide()
+					&& event.getEntity().getTags().contains(DirectForgePlatformAdapter.TEST_ENTITY_TAG)
+					&& !experimentService.isExperimentActive()
+					&& ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
+				event.setCanceled(true);
+				LOGGER.info("Removed test mob {} left over from an interrupted run.", event.getEntity().getUUID());
+			}
+		});
+
+		gameBus.addListener((ChunkEvent.Unload event) -> {
+			if (!event.getWorld().isClientSide() && event.getChunk() instanceof LevelChunk) {
+				platform.onChunkUnload(event.getChunk());
+			}
 		});
 
 		gameBus.addListener((ServerStoppingEvent event) -> {

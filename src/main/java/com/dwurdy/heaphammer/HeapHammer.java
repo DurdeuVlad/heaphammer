@@ -12,17 +12,19 @@ import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraft.server.TickTask;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.nio.file.Paths;
 
 public class HeapHammer implements ModInitializer {
 	public static final String MOD_ID = "heaphammer";
-	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
 	private static MinecraftServer currentServer = null;
 
@@ -57,6 +59,20 @@ public class HeapHammer implements ModInitializer {
 						LOGGER.info("Startup recovery successfully cleaned up {} leftover test objects.", cleaned);
 					}
 				}
+			}
+		});
+
+		// Mobs of a run that a server crash cut short come back with their chunk, which can be long
+		// after startup. Removed on the next tick, because the level is still adding them here.
+		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+			if (entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)
+					&& experimentService != null && !experimentService.isExperimentActive()
+					&& com.dwurdy.heaphammer.infrastructure.config.ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
+				MinecraftServer server = level.getServer();
+				server.tell(new TickTask(server.getTickCount(), () -> {
+					entity.discard();
+					LOGGER.info("Removed test mob {} left over from an interrupted run.", entity.getUUID());
+				}));
 			}
 		});
 
