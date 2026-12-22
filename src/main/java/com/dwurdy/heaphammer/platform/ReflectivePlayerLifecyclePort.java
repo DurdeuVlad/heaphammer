@@ -87,6 +87,9 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
             discardUnplacedPlayer(playerList, player, playerId);
             return joinFailed(placed.failure != null ? String.valueOf(placed.failure) : "the login did not complete");
         }
+        if (placed.failure != null) {
+            LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", placed.failure);
+        }
 
         // placeNewPlayer relocates fresh players to the world spawn point,
         // overriding the earlier setPos. Re-apply the planned position so
