@@ -6,6 +6,7 @@ import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.network.Connection;
+import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerNegotiationEvent;
 
@@ -20,13 +21,15 @@ public final class NeoForgePlayerLifecyclePort implements PlayerLifecyclePort {
     private final ReflectivePlayerLifecyclePort delegate;
 
     public NeoForgePlayerLifecyclePort(Supplier<?> serverSupplier) {
-        this.delegate = new ReflectivePlayerLifecyclePort(serverSupplier, NeoForgePlayerLifecyclePort::negotiate);
+        this.delegate = new ReflectivePlayerLifecyclePort(serverSupplier, (connection, profile) ->
+                negotiate((MinecraftServer) serverSupplier.get(), (Connection) connection, (GameProfile) profile));
     }
 
-    /** A real login fires this event first. LuckPerms loads the player there and refuses whoever it does not know. */
-    private static void negotiate(Object connection, Object profile) {
+    /** Lets mods load the player before the login, as they do for a real one. */
+    private static void negotiate(MinecraftServer server, Connection connection, GameProfile profile) {
         List<Future<Void>> work = new ArrayList<>();
-        NeoForge.EVENT_BUS.post(new PlayerNegotiationEvent((Connection) connection, (GameProfile) profile, work));
+        NeoForge.EVENT_BUS.post(new PlayerNegotiationEvent(connection, profile, work));
+        work.addAll(LuckPermsLogin.begin(server, connection, profile));
         LoginPreparation.await(work);
     }
 
