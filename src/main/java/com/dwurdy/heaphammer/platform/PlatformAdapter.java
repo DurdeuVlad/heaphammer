@@ -83,7 +83,7 @@ public interface PlatformAdapter {
 
     /**
      * Returns the Y of the first free block above the terrain at block column (x, z):
-     * the top of the {@code MOTION_BLOCKING_NO_LEAVES} heightmap plus one. Entity and
+     * the top of the {@code MOTION_BLOCKING} heightmap plus one. Entity and
      * block entity workloads use it so objects stand on the ground instead of a fixed
      * y=64, which floats them in the air on superflat worlds and buries them in caves
      * or mountains elsewhere.
