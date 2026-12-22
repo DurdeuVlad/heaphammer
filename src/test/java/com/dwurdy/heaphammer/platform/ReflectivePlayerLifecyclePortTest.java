@@ -258,7 +258,7 @@ class ReflectivePlayerLifecyclePortTest {
         }
 
         public String getName() {
-            return "hh_test_" + playerId.toString().replace("-", "").substring(0, 12);
+            return "hh_test_" + playerId.toString().replace("-", "").substring(0, 8);
         }
     }
 

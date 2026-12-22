@@ -9,6 +9,7 @@ import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.domain.ResolvedChunkOperation;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
+import com.dwurdy.heaphammer.scenario.UnloadWait;
 import com.dwurdy.heaphammer.scenario.WorkloadTally;
 
 import java.util.*;
@@ -29,9 +30,6 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
     /** Longest wait for the server to load or generate one cycle's chunks (30 seconds). */
     private static final int MAX_LOAD_TICKS = 600;
 
-    /** Longest extra wait for released chunks to leave memory before measuring (10 seconds). */
-    private static final int MAX_UNLOAD_TICKS = 200;
-
     /** Tells which chunks are loaded and how many were unloaded; null where that cannot be read. */
     private final PlatformAdapter platform;
     private final WorkloadTally tally = new WorkloadTally();
@@ -39,8 +37,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
     private int loadTicksRemaining = 0;
     private int chunksThisIteration = 0;
     private long unloadsBeforeRelease = 0L;
-    private int loadedChunksBeforeRun = 0;
-    private int unloadTicksRemaining = 0;
+    private final UnloadWait unloadWait;
 
     private int currentIteration = 0;
     private int currentOperationIndex = 0;
@@ -75,6 +72,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
         this.checkpointTrigger = Objects.requireNonNull(checkpointTrigger, "checkpointTrigger must not be null");
         this.completionCallback = Objects.requireNonNull(completionCallback, "completionCallback must not be null");
 
+        this.unloadWait = new UnloadWait(() -> platform == null ? 0 : platform.getLoadedChunkCount(plan.spec().dimension()));
         this.stateMachine = new ExperimentStateMachine();
         ExperimentSpec spec = plan.spec();
         this.budget = new ExecutionBudget(spec.maxOperationsPerTick(), spec.maxMillisPerTick());
@@ -102,7 +100,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
 
         // 1. Record pre-workload baseline on very first tick
         if (!baselineRecorded) {
-            loadedChunksBeforeRun = platform == null ? 0 : platform.getLoadedChunkCount(plan.spec().dimension());
+            unloadWait.begin();
             checkpointTrigger.accept(CheckpointPhase.BASELINE, 0);
             baselineRecorded = true;
             boolean isWarmup = currentIteration < plan.spec().warmupIterations();
@@ -129,7 +127,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
             if (settleTicksRemaining > 0) {
                 settleTicksRemaining--;
                 return;
-            } else if (waitForUnloads()) {
+            } else if (unloadWait.isWaiting()) {
                 return;
             } else {
                 waitingForSettle = false;
@@ -195,7 +193,6 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
         if (iterationOpsFinished && !waitingForSettle && !waitingForHold) {
             waitingForSettle = true;
             settleTicksRemaining = plan.spec().settleTicks();
-            unloadTicksRemaining = MAX_UNLOAD_TICKS;
             stateMachine.transitionTo(ExperimentState.SETTLING, "Settling world for " + settleTicksRemaining + " ticks");
         }
     }
@@ -216,27 +213,6 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
             }
         }
         stillLoading.clear();
-        return false;
-    }
-
-    /**
-     * A busy server unloads only a few chunks per tick, and the test also makes the server load the
-     * chunks around its own. Measuring while they are still queued shows up as heap growth, so wait
-     * until the dimension is back to the size it had before the run. If players explore meanwhile
-     * it never gets there; the wait then ends and the larger size counts from the next cycle on.
-     */
-    private boolean waitForUnloads() {
-        if (platform == null) {
-            return false;
-        }
-        int loaded = platform.getLoadedChunkCount(plan.spec().dimension());
-        if (loaded <= loadedChunksBeforeRun) {
-            return false;
-        }
-        if (unloadTicksRemaining-- > 0) {
-            return true;
-        }
-        loadedChunksBeforeRun = loaded;
         return false;
     }
 
