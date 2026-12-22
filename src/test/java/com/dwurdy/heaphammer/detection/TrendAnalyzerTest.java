@@ -377,4 +377,30 @@ class TrendAnalyzerTest {
         DetectionResult tooLate = new TrendAnalyzer().analyze(spec, checkpoints.subList(0, 6));
         assertEquals(DetectionClassification.INCONCLUSIVE, tooLate.classification(), tooLate.rationale());
     }
+
+    @Test
+    @DisplayName("One jump while a fresh server warms up is not reported as a leak")
+    void testSingleJumpIsNotALeak() {
+        // Measured on a Fabric 1.18.2 server whose first run began seconds after the start.
+        assertEquals(DetectionClassification.INCONCLUSIVE,
+                verdictForHeap(283.5, 291.1, 289.7, 290.6, 293.4, 304.8, 306.7, 306.7));
+        // The same command with 25 MB kept per cycle, and a leak whose steps are uneven.
+        assertEquals(DetectionClassification.SUSPICIOUS,
+                verdictForHeap(314.1, 341.6, 367.7, 393.7, 419.6, 445.6, 471.6, 471.6));
+        assertEquals(DetectionClassification.SUSPICIOUS,
+                verdictForHeap(300.0, 306.0, 312.0, 315.0, 327.0, 332.0, 345.0, 345.0));
+    }
+
+    /** Baseline, two warmup cycles, the measured cycles and the final repeat of the last one, in MB. */
+    private DetectionClassification verdictForHeap(double... heapMb) {
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(2).iterations(heapMb.length - 2).build();
+        List<Checkpoint> checkpoints = new ArrayList<>();
+        for (int i = 0; i < heapMb.length; i++) {
+            CheckpointPhase phase = i == 0 ? CheckpointPhase.BASELINE
+                    : i <= 2 ? CheckpointPhase.WARMUP
+                    : i < heapMb.length - 1 ? CheckpointPhase.ITERATION_CLEANUP : CheckpointPhase.FINAL_CLEANUP;
+            checkpoints.add(createCheckpoint(phase, Math.max(0, i - 1), (long) (heapMb[i] * 1024 * 1024), true));
+        }
+        return new TrendAnalyzer().analyze(spec, checkpoints).classification();
+    }
 }
