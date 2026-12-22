@@ -11,8 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * mode keeps only the latest observation per observer:target pair.
  */
 public final class GazeTrackLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-GazeTrackLeak");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-GazeTrackLeak");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final double GAZE_RANGE_SQUARED = 32.0 * 32.0;
     /** ~10 degree cone. */
