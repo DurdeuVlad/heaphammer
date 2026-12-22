@@ -34,6 +34,22 @@ class DiagnosticCaptureServiceTest {
         service.close();
     }
 
+    @Test
+    void awaitedDiagnosticsAlwaysHoldTheFinalHistogram() throws Exception {
+        MockPlatformAdapter platform = new MockPlatformAdapter();
+        CheckpointService service = new CheckpointService(new JvmMetricsCollector(),
+                new MinecraftMetricsCollector(platform), new CleanupValidator(platform));
+        for (int run = 0; run < 5; run++) {
+            service.clear();
+            service.configure(ExperimentSpec.builder().diagnosticCollectors(List.of(DiagnosticCollector.HISTOGRAM)).build(), platform);
+            service.recordCheckpoint(com.dwurdy.heaphammer.domain.CheckpointPhase.BASELINE, 0, "minecraft:overworld", false);
+            service.recordCheckpoint(com.dwurdy.heaphammer.domain.CheckpointPhase.FINAL_CLEANUP, 1, "minecraft:overworld", false);
+            org.junit.jupiter.api.Assertions.assertNotNull(
+                    service.awaitDiagnostics().get(20, TimeUnit.SECONDS).histogramDiff(), "run " + run);
+        }
+        service.close();
+    }
+
     private static final class BlockingEventPlatform extends MockPlatformAdapter {
         private final CountDownLatch entered = new CountDownLatch(1);
         private final CountDownLatch release = new CountDownLatch(1);

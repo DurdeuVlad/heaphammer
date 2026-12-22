@@ -3,6 +3,8 @@ package com.dwurdy.heaphammer.application;
 import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
 import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 
+import com.dwurdy.heaphammer.metrics.JvmMetricsCollector;
+
 import java.util.Objects;
 
 /**
@@ -14,6 +16,10 @@ public class SafetyCircuitBreaker {
     public interface MemoryProvider {
         long getAvailableMemoryBytes();
         long getMaxMemoryBytes();
+
+        /** Collects garbage so {@link #getAvailableMemoryBytes()} reflects memory that is really in use. */
+        default void collectGarbage() {
+        }
     }
 
     public static class SystemMemoryProvider implements MemoryProvider {
@@ -28,6 +34,11 @@ public class SafetyCircuitBreaker {
         @Override
         public long getMaxMemoryBytes() {
             return Runtime.getRuntime().maxMemory();
+        }
+
+        @Override
+        public void collectGarbage() {
+            new JvmMetricsCollector().requestFullGc();
         }
     }
 
@@ -51,6 +62,13 @@ public class SafetyCircuitBreaker {
 
         long available = memoryProvider.getAvailableMemoryBytes();
         long thresholdBytes = config.getMinFreeMemoryMb() * 1024L * 1024L;
+
+        if (available < thresholdBytes) {
+            // A nearly full heap is normal just before a collection. Only abort when the
+            // memory is still in use afterwards.
+            memoryProvider.collectGarbage();
+            available = memoryProvider.getAvailableMemoryBytes();
+        }
 
         if (available < thresholdBytes) {
             long availableMb = available / (1024L * 1024L);
