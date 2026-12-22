@@ -110,10 +110,10 @@ def main():
     for command, verdicts in RUNS:
         problems += check_run(server, args.server_dir, command, verdicts)
 
-    server.send("hh fixture mode leak 25")
+    server.send("hh fixture leak 25")
     time.sleep(1)
     problems += check_run(server, args.server_dir, "hh run chunks --batch=9 " + SMALL, {"SUSPICIOUS"})
-    server.send("hh fixture mode off")
+    server.send("hh fixture off")
 
     server.send("stop")
     try:
