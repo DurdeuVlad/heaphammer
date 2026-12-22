@@ -27,6 +27,12 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - A run whose every operation was refused, or a mistyped `--include-mod`, no longer gets a PASS. Malformed `--center` values are rejected.
 - **Chunk and login tests measured while released chunks were still queued for unloading**, which looked like growth on a busy or freshly started server. A cycle is now measured once the chunks are gone.
 - Test blocks under trees were refused because leaves were in the way.
+- **Forge 1.16.5 never started**: the jar was Java 17 bytecode and Forge 1.16.5 runs on Java 8. Both 1.16.5 jars are Java 8 bytecode now.
+- **`/hh run entities` crashed Fabric 1.16.5 servers** with `NoSuchMethodError`: it called a method that only the client has.
+- **Forge 1.12.2 and 1.7.10 only started when another mod brought slf4j**, and their mob, block and login tests changed nothing in the world. They start alone and do real work now. Logging uses log4j, which every Minecraft version ships.
+- **LuckPerms on Forge and NeoForge refused every test login**, because the pre-login event it loads the player in was never fired.
+- When another mod refuses a test login, the log shows its stack trace once.
+- One jump in memory on a freshly started server is INCONCLUSIVE, not SUSPICIOUS.
 - Bosses from other mods are left out of the mob pool through the common boss tags.
 - Starting a second run no longer disturbs the one in progress.
 
@@ -35,7 +41,7 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - **Verdicts name what leaks.** Every run counts the chunks, mobs, block entities and players that should be gone, and the verdict lists the ones that pile up (`320 of 320 Zombie`).
 - `--dimension=<id>` for every workload.
 - Warnings in the report for refused operations and for chunks that could not unload.
-- `production-boot.yml` runs every workload on a real Fabric server with the release jar.
+- `production-boot.yml` runs every workload on a real server with the release jar; `forge-boot.yml` does the same for Forge on 1.16.5, 1.12.2 and 1.7.10.
 
 ### Changed
 - Defaults: 8 cycles with 2 warm-up cycles, batch 40, `--explicit-gc=true`, `--diagnostics=retention,histogram`. The server pauses for a full collection at each checkpoint. Use `--explicit-gc=false --diagnostics=none` for the old behaviour.
