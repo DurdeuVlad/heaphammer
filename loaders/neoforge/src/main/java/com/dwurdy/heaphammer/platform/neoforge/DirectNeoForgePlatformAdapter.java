@@ -4,6 +4,7 @@ import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.domain.PlatformCapabilities;
 import com.dwurdy.heaphammer.domain.PlatformCapability;
 import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
+import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
 import com.google.common.collect.Iterables;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -25,12 +27,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
@@ -42,6 +46,10 @@ import java.util.function.Supplier;
  */
 public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     public static final String TEST_ENTITY_TAG = "heaphammer:test";
+    private static final TagKey<EntityType<?>> COMMON_BOSSES =
+            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("c:bosses"));
+    private static final TagKey<EntityType<?>> FORGE_BOSSES =
+            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("forge:bosses"));
 
     private final Supplier<MinecraftServer> serverSupplier;
     private final Map<String, Set<UUID>> liveTestEntitiesByDimension = new ConcurrentHashMap<>();
@@ -51,6 +59,8 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     private final NeoForgePlayerLifecyclePort playerLifecyclePort;
     private final NeoForgeEntityLifecyclePort entityLifecyclePort;
     private final EventMetricsCounter eventMetrics = new EventMetricsCounter();
+    private volatile RetentionTracker retentionTracker;
+    private final AtomicLong chunkUnloads = new AtomicLong();
 
     public DirectNeoForgePlatformAdapter(NeoForgeChunkTicketManager ticketManager,
                                          Supplier<MinecraftServer> serverSupplier) {
@@ -59,6 +69,29 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         this.playerLifecyclePort = new NeoForgePlayerLifecyclePort(serverSupplier);
         this.entityLifecyclePort = new NeoForgeEntityLifecyclePort(serverSupplier);
         eventMetrics.recordRegistration("neoforge:ServerTickEvent.Post");
+    }
+
+    @Override
+    public boolean isChunkLoaded(String dimension, int chunkX, int chunkZ) {
+        ServerLevel level = getLevel(dimension);
+        return level == null || level.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
+    }
+
+    @Override
+    public void keepDimensionTicking(String dimension) {
+        ServerLevel level = getLevel(dimension);
+        if (level != null) level.resetEmptyTime();
+    }
+
+    @Override
+    public long getChunkUnloadCount() {
+        return chunkUnloads.get();
+    }
+
+    /** Called for every chunk the server drops, so a mod that keeps it shows up in the census. */
+    public void onChunkUnload(Object chunk) {
+        chunkUnloads.incrementAndGet();
+        observe(com.dwurdy.heaphammer.platform.RetentionObservationPort.UNLOADED_CHUNK, chunk);
     }
 
     @Override
@@ -110,6 +143,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         return Optional.of(tracker -> {
             playerLifecyclePort.attach(tracker);
             entityLifecyclePort.attach(tracker);
+            retentionTracker = tracker;
         });
     }
 
@@ -198,12 +232,21 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
             // and their death drops are entities HeapHammer never tracked.
             if (type != null && type.canSummon() && type != EntityType.PLAYER
                     && SpawnEggItem.byId(type) != null
-                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER) {
+                    && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER
+                    && !isBoss(type)) {
                 types.add(key.toString());
             }
         }
         Collections.sort(types);
         return types;
+    }
+
+    /**
+     * Modded bosses join the vanilla ones the planner leaves out: they show boss bars to every
+     * player and can change the world around them. Mods mark them with these shared tags.
+     */
+    private static boolean isBoss(EntityType<?> type) {
+        return type.is(COMMON_BOSSES) || type.is(FORGE_BOSSES);
     }
 
     @Override
@@ -244,6 +287,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
 
         UUID uuid = entity.getUUID();
         liveTestEntitiesByDimension.computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet()).add(uuid);
+        observe(entity.getClass().getName(), entity);
         return uuid;
     }
 
@@ -355,7 +399,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
      * position while that block is still there. Without one (crash-journal recovery after a
      * restart), only clears it if it still holds a block entity.
      */
-    private static boolean clearTestBlock(ServerLevel level, BlockPos pos, Block expected) {
+    private boolean clearTestBlock(ServerLevel level, BlockPos pos, Block expected) {
         BlockState current = level.getBlockState(pos);
         if (current.isAir()) {
             return false;
@@ -364,7 +408,16 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         if (!ours) {
             return false;
         }
-        return level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        boolean cleared = level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        if (cleared && blockEntity != null) observe(blockEntity.getClass().getName(), blockEntity);
+        return cleared;
+    }
+
+    /** Remembers, weakly, an object that must be gone after the next garbage collection. */
+    private void observe(String className, Object value) {
+        RetentionTracker tracker = retentionTracker;
+        if (tracker != null) tracker.observe(className, value);
     }
 
     @Override
@@ -405,11 +458,17 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         MinecraftServer server = serverSupplier.get();
         if (server != null) {
             for (ServerLevel level : server.getAllLevels()) {
+                // Collected first: discarding while walking the live list throws, which made
+                // /hh cleanup fail exactly when there was something to clean.
+                List<Entity> leftovers = new ArrayList<>();
                 for (Entity entity : level.getAllEntities()) {
-                    if (entity.getTags().contains(TEST_ENTITY_TAG)) {
-                        entity.discard();
-                        cleaned++;
+                    if (entity != null && entity.getTags().contains(TEST_ENTITY_TAG)) {
+                        leftovers.add(entity);
                     }
+                }
+                for (Entity entity : leftovers) {
+                    entity.discard();
+                    cleaned++;
                 }
             }
         }

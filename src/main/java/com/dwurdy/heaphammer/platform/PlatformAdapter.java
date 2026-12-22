@@ -20,6 +20,24 @@ public interface PlatformAdapter {
 
     int getTotalLoadedChunkCount();
 
+    /** True once a chunk is fully loaded. Adapters that load chunks on the spot keep the default. */
+    default boolean isChunkLoaded(String dimension, int chunkX, int chunkZ) {
+        return true;
+    }
+
+    /**
+     * Called every tick of a run. Minecraft stops ticking entities and block entities in a
+     * dimension 15 seconds after its last player left, so a run started from the console would
+     * exercise frozen objects, and some of them are only let go by the next tick.
+     */
+    default void keepDimensionTicking(String dimension) {
+    }
+
+    /** Chunks unloaded since the server started, or -1 where the loader does not tell. */
+    default long getChunkUnloadCount() {
+        return -1L;
+    }
+
     int getActiveEntityCount(String dimension);
 
     boolean isDimensionAvailable(String dimension);

@@ -24,7 +24,7 @@ Drop the jar in the server's `mods` folder and restart. Then, from the console o
 
 ```
 /hh doctor
-/hh run chunks --iterations=5 --batch=10 --radius=8
+/hh run chunks
 /hh report show last
 ```
 
@@ -32,7 +32,7 @@ Hunting a leak after a pack update? Run the same test on the old and the new pac
 
 ## Proof
 
-On a real dedicated server, a clean install measured **+0.75 MB per cycle** (PASS, no false alarm). The same server with a deliberately seeded leak measured **+10.56 MB per cycle** with R² 0.99 (SUSPICIOUS).
+On a real dedicated server, the plain `/hh run chunks` gives a clean server +0.03 MB per cycle and a PASS. With a test mod that keeps every unloaded chunk, the same command gives +5.65 MB per cycle and SUSPICIOUS, and names what stayed: 851 of 851 chunks. A mod that keeps every dead mob adds only 0.53 MB per cycle, which heap numbers alone would miss. HeapHammer counts the mobs and reports 320 of 320.
 
 ## Commands
 
