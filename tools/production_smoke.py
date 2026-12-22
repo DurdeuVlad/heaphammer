@@ -71,9 +71,23 @@ class Server:
         return None
 
 
+class ServerStopped(Exception):
+    pass
+
+
+def print_crash(directory):
+    """The job log then names the cause, without a download of the server log."""
+    reports = sorted((directory / "crash-reports").glob("*.txt"))
+    source = reports[-1] if reports else directory / "server.log"
+    lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
+    print(f"--- {source.name}\n" + "\n".join(lines[:60] if reports else lines[-60:]), flush=True)
+
+
 def check_run(server, directory, command, verdicts):
     server.send(command)
     ended = server.wait_for(RUN_ENDED, 300)
+    if server.process.poll() is not None:
+        raise ServerStopped(f"{command}: the server stopped during this run (exit code {server.process.returncode})")
     if ended is None or not ended.group("report"):
         return [f"{command}: no report ({ended.group(0) if ended else 'timed out'})"]
     report = json.loads((directory / ended.group("report").strip()).read_text(encoding="utf-8"))
@@ -107,12 +121,17 @@ def main():
     for command in ("hh version", "hh doctor", "hh status"):
         server.send(command)
         time.sleep(2)
-    for command, verdicts in RUNS:
-        problems += check_run(server, args.server_dir, command, verdicts)
+    try:
+        for command, verdicts in RUNS:
+            problems += check_run(server, args.server_dir, command, verdicts)
 
-    server.send("hh fixture leak 25")
-    time.sleep(1)
-    problems += check_run(server, args.server_dir, "hh run chunks --batch=9 " + SMALL, {"SUSPICIOUS"})
+        server.send("hh fixture leak 25")
+        time.sleep(1)
+        problems += check_run(server, args.server_dir, "hh run chunks --batch=9 " + SMALL, {"SUSPICIOUS"})
+    except (ServerStopped, BrokenPipeError) as error:
+        print_crash(args.server_dir)
+        print("::error::" + str(error))
+        return 1
     server.send("hh fixture off")
 
     server.send("stop")
