@@ -2,107 +2,118 @@ package com.dwurdy.heaphammer;
 
 import com.dwurdy.heaphammer.application.ExperimentService;
 import com.dwurdy.heaphammer.application.ReplayService;
+import com.dwurdy.heaphammer.command.LegacyHeapHammerCommands;
 import com.dwurdy.heaphammer.detection.CleanupValidator;
+import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
+import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 import com.dwurdy.heaphammer.metrics.CheckpointService;
 import com.dwurdy.heaphammer.metrics.JvmMetricsCollector;
 import com.dwurdy.heaphammer.metrics.MinecraftMetricsCollector;
-import com.dwurdy.heaphammer.platform.forge.CommandHeapHammer1122;
-import com.dwurdy.heaphammer.platform.forge.ForgePlatformAdapter;
+import com.dwurdy.heaphammer.platform.forge.DirectForgePlatformAdapter;
+import com.dwurdy.heaphammer.platform.forge.DirectForgeTicketBridge;
+import com.dwurdy.heaphammer.platform.forge.ForgeChunkTicketManager;
+import com.dwurdy.heaphammer.platform.forge.HhCommand1122;
 import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartedEvent;
-import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppingEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
-import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Paths;
 
-/**
- * Forge 1.12.2 mod entrypoint for HeapHammer.
- * Wires the hexagonal domain core to Forge lifecycle events and the legacy command system.
- */
-@Mod(modid = HeapHammerForge.MOD_ID, name = "HeapHammer", version = "1.0.1", acceptableRemoteVersions = "*")
+/** Forge 1.12.2 entry point: wires the shared services to the server's events and commands. */
+// Without a version here Forge takes the one in mcmod.info, which the build fills in.
+@Mod(modid = HeapHammerForge.MOD_ID, name = "HeapHammer", acceptableRemoteVersions = "*")
 public class HeapHammerForge {
     public static final String MOD_ID = "heaphammer";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    private ForgePlatformAdapter platform;
+    private DirectForgePlatformAdapter platform;
     private ExperimentService experimentService;
-    private CheckpointService checkpointService;
-    private PlanStorage planStorage;
-    private ReportService reportService;
-    private ReplayService replayService;
-    private CommandHeapHammer1122 commands;
+    private HhCommand1122 command;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
-        LOGGER.info("Initializing HeapHammer (com.dwurdy.heaphammer)...");
+        LOGGER.info("Initializing HeapHammer (com.dwurdy.heaphammer, Forge)...");
+        ConfigManager.load(Paths.get(HeapHammerConfig.DEFAULT_CONFIG_PATH));
 
-        this.platform = new ForgePlatformAdapter(this);
-        this.experimentService = new ExperimentService(platform);
-
-        JvmMetricsCollector jvmMetrics = new JvmMetricsCollector();
-        MinecraftMetricsCollector mcMetrics = new MinecraftMetricsCollector(platform);
-        CleanupValidator cleanupValidator = new CleanupValidator(platform);
-
-        this.checkpointService = new CheckpointService(jvmMetrics, mcMetrics, cleanupValidator);
-        this.planStorage = new PlanStorage(Paths.get("heaphammer"));
-        this.reportService = new ReportService(Paths.get("heaphammer"));
-        this.replayService = new ReplayService(experimentService, planStorage, reportService);
-
-        this.commands = new CommandHeapHammer1122(
-                platform,
-                experimentService,
-                checkpointService,
-                planStorage,
-                reportService,
-                replayService
-        );
+        platform = new DirectForgePlatformAdapter(new ForgeChunkTicketManager(new DirectForgeTicketBridge(this)));
+        experimentService = new ExperimentService(platform);
+        CheckpointService checkpointService = new CheckpointService(new JvmMetricsCollector(),
+                new MinecraftMetricsCollector(platform), new CleanupValidator(platform));
+        PlanStorage planStorage = new PlanStorage(Paths.get("heaphammer"));
+        ReportService reportService = new ReportService(Paths.get("heaphammer"));
+        command = new HhCommand1122(new LegacyHeapHammerCommands(platform, experimentService, checkpointService,
+                planStorage, reportService, new ReplayService(experimentService, planStorage, reportService)));
 
         MinecraftForge.EVENT_BUS.register(this);
-
-        LOGGER.info("HeapHammer commands and lifecycle registered successfully.");
-    }
-
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && platform != null) {
-            platform.onServerTick();
-        }
+        LOGGER.info("HeapHammer commands and lifecycle registered successfully (Forge).");
     }
 
     @Mod.EventHandler
     public void onServerStarting(FMLServerStartingEvent event) {
-        event.registerServerCommand(commands);
-        LOGGER.info("HeapHammer /hh command registered.");
+        event.registerServerCommand(command);
     }
 
     @Mod.EventHandler
     public void onServerStarted(FMLServerStartedEvent event) {
-        if (platform != null) {
-            platform.setServerReady(true);
+        platform.setServerReady(true);
+        if (ConfigManager.getActiveConfig().isAutoCleanupOnStartup()
+                || experimentService.getRecoveryJournal().hasInterruptedRun()) {
+            LOGGER.info("Executing startup failure recovery and orphaned test state sweep...");
+            int cleaned = experimentService.getRecoveryJournal().recoverIfInterrupted(platform);
+            if (cleaned > 0) {
+                LOGGER.info("Startup recovery successfully cleaned up {} leftover test objects.", cleaned);
+            }
         }
     }
 
+    /** While the worlds still exist, so that test objects are not saved with them. */
     @Mod.EventHandler
-    public void onServerStopped(FMLServerStoppedEvent event) {
-        if (experimentService != null) {
-            experimentService.stop("Server stopping");
-        }
-        if (platform != null) {
-            platform.getChunkTicketManager().releaseAllTickets();
-            platform.setServerReady(false);
+    public void onServerStopping(FMLServerStoppingEvent event) {
+        experimentService.stop("Server stopping");
+        platform.getChunkTicketManager().releaseAllTickets();
+        platform.setServerReady(false);
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            platform.onServerTick();
         }
     }
 
-    public CommandHeapHammer1122 getCommands() {
-        return commands;
+    @SubscribeEvent
+    public void onChunkUnload(ChunkEvent.Unload event) {
+        if (!event.getWorld().isRemote) {
+            platform.onChunkUnload(event.getChunk());
+        }
+    }
+
+    /**
+     * Mobs of a run that a server crash cut short come back with their chunk, which can be long after
+     * startup. Marked dead, they leave the world and the saved chunk on the next tick; cancelling the
+     * event instead would keep them in the chunk file.
+     */
+    @SubscribeEvent
+    public void onEntityJoin(EntityJoinWorldEvent event) {
+        if (event.getWorld() instanceof WorldServer world
+                && event.getEntity().getTags().contains(DirectForgePlatformAdapter.TEST_ENTITY_TAG)
+                && !experimentService.isExperimentActive()
+                && ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
+            event.getEntity().setDead();
+            world.resetUpdateEntityTick();
+            LOGGER.info("Removed test mob {} left over from an interrupted run.", event.getEntity().getUniqueID());
+        }
     }
 }

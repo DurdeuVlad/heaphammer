@@ -18,7 +18,7 @@ public class ForgeChunkTicketManager implements ChunkTicketManager {
     private final Map<String, Map<Long, Object>> activeTicketsByDimension = new ConcurrentHashMap<>();
 
     public ForgeChunkTicketManager(Object modInstance) {
-        this(new ReflectiveForgeTicketBridge(modInstance));
+        this(new DirectForgeTicketBridge(modInstance));
     }
 
     public ForgeChunkTicketManager(ForgeTicketBridge bridge) {

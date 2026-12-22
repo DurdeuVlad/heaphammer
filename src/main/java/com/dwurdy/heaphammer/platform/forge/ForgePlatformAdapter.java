@@ -64,7 +64,7 @@ public class ForgePlatformAdapter implements PlatformAdapter {
      * Reads the build-time version filtered into heaphammer-version.properties
      * so the legacy adapter cannot drift from the release artifact metadata.
      */
-    private static String heapHammerVersion() {
+    static String heapHammerVersion() {
         Properties props = new Properties();
         try (java.io.InputStream in = ForgePlatformAdapter.class
                 .getResourceAsStream("/heaphammer-version.properties")) {

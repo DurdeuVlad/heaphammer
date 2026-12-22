@@ -50,7 +50,6 @@ sourceSets {
             exclude 'com/dwurdy/heaphammer/command/HeapHammerCommands.java'
             exclude 'com/dwurdy/heaphammer/command/CommandPermissions.java'
             exclude 'com/dwurdy/heaphammer/mixin/**'
-            exclude 'com/dwurdy/heaphammer/diagnostics/JfrTrigger.java'
         }
         resources {
             srcDirs = ['src/main/resources']

@@ -72,25 +72,6 @@ public class ForgeChunkTicketManagerTest {
         assertEquals(0, mockBridge.activeTickets.size());
     }
 
-    @Test
-    @DisplayName("Restored Forge tickets are released through the loading callback")
-    void testRestoredTicketsAreReleased() throws Exception {
-        List<Object> released = new ArrayList<>();
-        ForgeLoadingCallbackInvocationHandler handler = new ForgeLoadingCallbackInvocationHandler(
-                ticket -> released.add(ticket));
-        Object first = new Object();
-        Object second = new Object();
-
-        handler.invoke(null, FakeLoadingCallback.class.getMethod("ticketsLoaded", List.class, Object.class),
-                new Object[]{Arrays.asList(first, second), new Object()});
-
-        assertEquals(Arrays.asList(first, second), released);
-    }
-
-    private interface FakeLoadingCallback {
-        void ticketsLoaded(List<?> tickets, Object world);
-    }
-
     private static class MockForgeTicketBridge implements ForgeTicketBridge {
         boolean dimensionLoaded = true;
         int forcedCount = 0;
