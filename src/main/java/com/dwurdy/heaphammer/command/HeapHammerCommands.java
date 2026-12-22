@@ -13,6 +13,7 @@ import com.dwurdy.heaphammer.report.ReportDiff;
 import com.dwurdy.heaphammer.report.ReportDiffer;
 import com.dwurdy.heaphammer.report.ReportService;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.WorkloadTally;
 import com.dwurdy.heaphammer.scenario.blockentities.BlockEntityScenarioPlanner;
 import com.dwurdy.heaphammer.scenario.chunks.ChunkScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.chunks.ChunkWorkloadPlanner;
@@ -30,6 +31,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -55,6 +57,7 @@ public class HeapHammerCommands {
     private final ClassHistogramCollector histogramCollector;
     private final JfrTrigger jfrTrigger;
     private final HeapDumpService heapDumpService;
+    private volatile boolean reportPending = false;
 
     public HeapHammerCommands(
             PlatformAdapter platform,
@@ -85,7 +88,7 @@ public class HeapHammerCommands {
             String dim = active.map(e -> e.getPlan().spec().dimension()).orElse("minecraft:overworld");
             boolean explicitGc = active.map(e -> e.getPlan().spec().explicitGc()).orElse(false);
             if (phase == CheckpointPhase.ITERATION_CLEANUP || phase == CheckpointPhase.WARMUP) {
-                com.dwurdy.heaphammer.fixture.SyntheticLeakFixture.onCycle(iter, 10);
+                com.dwurdy.heaphammer.fixture.SyntheticLeakFixture.onCycle(iter);
             }
             checkpointService.recordCheckpoint(phase, iter, dim, explicitGc);
         });
@@ -262,7 +265,7 @@ public class HeapHammerCommands {
     private int cmdFixture(CommandContext<CommandSourceStack> ctx, String modeStr, int sizeMb) {
         try {
             var mode = com.dwurdy.heaphammer.fixture.SyntheticLeakFixture.Mode.valueOf(modeStr.trim().toUpperCase(Locale.ROOT));
-            com.dwurdy.heaphammer.fixture.SyntheticLeakFixture.setMode(mode);
+            com.dwurdy.heaphammer.fixture.SyntheticLeakFixture.configure(mode, sizeMb);
             ctx.getSource().sendSuccess(() -> Component.literal("Synthetic fixture set to " + mode + " (" + sizeMb + " MB/cycle).").withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(Component.literal("Unknown fixture mode: " + modeStr + ". Valid modes: OFF, LEAK, CLEAN, BOUNDED."));
@@ -435,6 +438,7 @@ public class HeapHammerCommands {
         String[] rawTokens = flagsString.isBlank() ? new String[0] : flagsString.split("\\s+");
         try {
             ExperimentSpec spec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
+            requireDimension(spec);
             ExperimentPlan plan = planner.plan(spec);
             Path path = planStorage.savePlan(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
@@ -451,9 +455,27 @@ public class HeapHammerCommands {
         return 1;
     }
 
-    private int cmdRunChunks(CommandContext<CommandSourceStack> ctx, String flagsString) {
+    /** One run at a time: starting another would also wipe the checkpoints of the run before it. */
+    private boolean isBusy(CommandContext<CommandSourceStack> ctx) {
         if (experimentService.isExperimentActive()) {
             ctx.getSource().sendFailure(Component.literal("An experiment is already in progress. Use /hh stop first."));
+            return true;
+        }
+        if (reportPending) {
+            ctx.getSource().sendFailure(Component.literal("The report of the previous run is still being written. Try again in a few seconds."));
+            return true;
+        }
+        return false;
+    }
+
+    private void requireDimension(ExperimentSpec spec) {
+        if (!platform.isDimensionAvailable(spec.dimension())) {
+            throw new IllegalArgumentException("unknown dimension '" + spec.dimension() + "'");
+        }
+    }
+
+    private int cmdRunChunks(CommandContext<CommandSourceStack> ctx, String flagsString) {
+        if (isBusy(ctx)) {
             return 0;
         }
 
@@ -464,6 +486,7 @@ public class HeapHammerCommands {
         String[] rawTokens = flagsString.isBlank() ? new String[0] : flagsString.split("\\s+");
         try {
             ExperimentSpec spec = FlagParser.parseSpec(rawTokens, 0, chunkX, chunkZ);
+            requireDimension(spec);
             checkpointService.clear();
             ExperimentPlan plan = planner.plan(spec);
             planStorage.savePlan(plan);
@@ -486,6 +509,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.PLAYERS,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
+            requireDimension(spec);
             ExperimentPlan plan = playerPlanner.plan(spec);
             Path path = planStorage.savePlan(plan);
             ctx.getSource().sendSuccess(() -> Component.literal(
@@ -503,8 +527,7 @@ public class HeapHammerCommands {
     }
 
     private int cmdRunPlayers(CommandContext<CommandSourceStack> ctx, String flagsString) {
-        if (experimentService.isExperimentActive()) {
-            ctx.getSource().sendFailure(Component.literal("An experiment is already in progress. Use /hh stop first."));
+        if (isBusy(ctx)) {
             return 0;
         }
         if (!platform.getPlayerLifecyclePort().isPresent()) {
@@ -518,6 +541,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.PLAYERS,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
+            requireDimension(spec);
             checkpointService.clear();
             ExperimentPlan plan = playerPlanner.plan(spec);
             planStorage.savePlan(plan);
@@ -542,6 +566,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.ENTITIES,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 4);
+            requireDimension(spec);
 
             List<String> available = platform.getAvailableEntityTypes();
             ExperimentPlan plan = entityPlanner.plan(spec, available);
@@ -561,8 +586,7 @@ public class HeapHammerCommands {
     }
 
     private int cmdRunEntities(CommandContext<CommandSourceStack> ctx, String flagsString) {
-        if (experimentService.isExperimentActive()) {
-            ctx.getSource().sendFailure(Component.literal("An experiment is already in progress. Use /hh stop first."));
+        if (isBusy(ctx)) {
             return 0;
         }
 
@@ -572,6 +596,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.ENTITIES,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 4);
+            requireDimension(spec);
 
             checkpointService.clear();
             List<String> available = platform.getAvailableEntityTypes();
@@ -597,6 +622,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.BLOCK_ENTITIES,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
+            requireDimension(spec);
 
             List<String> available = platform.getAvailableBlockEntityTypes();
             ExperimentPlan plan = blockEntityPlanner.plan(spec, available);
@@ -616,8 +642,7 @@ public class HeapHammerCommands {
     }
 
     private int cmdRunBlockEntities(CommandContext<CommandSourceStack> ctx, String flagsString) {
-        if (experimentService.isExperimentActive()) {
-            ctx.getSource().sendFailure(Component.literal("An experiment is already in progress. Use /hh stop first."));
+        if (isBusy(ctx)) {
             return 0;
         }
 
@@ -627,6 +652,7 @@ public class HeapHammerCommands {
         try {
             ExperimentSpec spec = FlagParser.parseBlockScopedSpec(rawTokens, 0, ScenarioId.BLOCK_ENTITIES,
                     (int) Math.floor(pos.x), (int) Math.floor(pos.z), 1);
+            requireDimension(spec);
 
             checkpointService.clear();
             List<String> available = platform.getAvailableBlockEntityTypes();
@@ -646,6 +672,9 @@ public class HeapHammerCommands {
     }
 
     private int cmdReplay(CommandContext<CommandSourceStack> ctx, String target) {
+        if (isBusy(ctx)) {
+            return 0;
+        }
         try {
             checkpointService.clear();
             ScenarioExecutor executor = replayService.replay(target);
@@ -658,6 +687,9 @@ public class HeapHammerCommands {
     }
 
     private int cmdRerun(CommandContext<CommandSourceStack> ctx, String target) {
+        if (isBusy(ctx)) {
+            return 0;
+        }
         try {
             checkpointService.clear();
             ScenarioExecutor executor = replayService.rerun(target);
@@ -883,9 +915,19 @@ public class HeapHammerCommands {
     private void onExperimentFinished(ScenarioExecutor executor) {
         ExperimentPlan plan = executor.getPlan();
         EnvironmentFingerprint env = platform.captureFingerprint();
+        WorkloadTally tally = executor.getTally();
+        boolean heapCollected = checkpointService.isHeapCollectedAtEveryCheckpoint();
+        reportPending = true;
         checkpointService.awaitDiagnostics().thenAccept(evidence -> {
             List<Checkpoint> cps = checkpointService.getCheckpoints();
-            DetectionResult detection = trendAnalyzer.analyze(plan.spec(), cps, evidence);
+            DetectionResult detection = trendAnalyzer.analyze(plan.spec(), cps, evidence, heapCollected);
+            List<String> warnings = new ArrayList<>(evidence.warnings());
+            if (tally != null) {
+                warnings.addAll(tally.warnings());
+                if (tally.getSucceeded() == 0) {
+                    detection = TrendAnalyzer.nothingExercised(detection);
+                }
+            }
             String canonical = ReportService.buildCanonicalCommand(plan.spec());
             ExperimentReport report = new ExperimentReport(
                     plan.id(),
@@ -899,7 +941,7 @@ public class HeapHammerCommands {
                     DiagnosticRefs.EMPTY,
                     evidence,
                     canonical,
-                    evidence.warnings()
+                    warnings
             );
 
             try {
@@ -911,6 +953,6 @@ public class HeapHammerCommands {
         }).exceptionally(error -> {
             LOGGER.error("Asynchronous diagnostic capture failed; report not written", error);
             return null;
-        });
+        }).whenComplete((ignored, error) -> reportPending = false);
     }
 }

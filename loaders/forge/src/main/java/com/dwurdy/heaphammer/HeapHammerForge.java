@@ -15,9 +15,12 @@ import com.dwurdy.heaphammer.platform.forge.ForgeChunkTicketManager;
 import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -91,6 +94,24 @@ public class HeapHammerForge {
 				if (cleaned > 0) {
 					LOGGER.info("Startup recovery successfully cleaned up {} leftover test objects.", cleaned);
 				}
+			}
+		});
+
+		// Mobs of a run that a server crash cut short come back with their chunk, which can be long
+		// after startup. Keep them out of the world.
+		gameBus.addListener((EntityJoinLevelEvent event) -> {
+			if (event.loadedFromDisk() && !event.getLevel().isClientSide()
+					&& event.getEntity().getTags().contains(DirectForgePlatformAdapter.TEST_ENTITY_TAG)
+					&& !experimentService.isExperimentActive()
+					&& ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
+				event.setCanceled(true);
+				LOGGER.info("Removed test mob {} left over from an interrupted run.", event.getEntity().getUUID());
+			}
+		});
+
+		gameBus.addListener((ChunkEvent.Unload event) -> {
+			if (!event.getLevel().isClientSide() && event.getChunk() instanceof LevelChunk) {
+				platform.onChunkUnload(event.getChunk());
 			}
 		});
 

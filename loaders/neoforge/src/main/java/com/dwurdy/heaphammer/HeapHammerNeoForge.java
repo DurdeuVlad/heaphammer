@@ -15,10 +15,13 @@ import com.dwurdy.heaphammer.platform.neoforge.NeoForgeChunkTicketManager;
 import com.dwurdy.heaphammer.report.PlanStorage;
 import com.dwurdy.heaphammer.report.ReportService;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -94,6 +97,18 @@ public class HeapHammerNeoForge {
 			}
 		});
 
+		// Mobs of a run that a server crash cut short come back with their chunk, which can be long
+		// after startup. Keep them out of the world.
+		gameBus.addListener(EntityJoinLevelEvent.class, event -> {
+			if (event.loadedFromDisk() && !event.getLevel().isClientSide()
+					&& event.getEntity().getTags().contains(DirectNeoForgePlatformAdapter.TEST_ENTITY_TAG)
+					&& !experimentService.isExperimentActive()
+					&& ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
+				event.setCanceled(true);
+				LOGGER.info("Removed test mob {} left over from an interrupted run.", event.getEntity().getUUID());
+			}
+		});
+
 		gameBus.addListener(ServerStoppingEvent.class, event -> {
 			if (currentServer == event.getServer()) {
 				experimentService.stop("Server stopping");
@@ -104,6 +119,12 @@ public class HeapHammerNeoForge {
 		});
 
 		gameBus.addListener(ServerTickEvent.Post.class, event -> platform.onServerTick());
+
+		gameBus.addListener(ChunkEvent.Unload.class, event -> {
+			if (!event.getLevel().isClientSide() && event.getChunk() instanceof LevelChunk) {
+				platform.onChunkUnload(event.getChunk());
+			}
+		});
 
 		gameBus.addListener(RegisterCommandsEvent.class, event -> commands.register(event.getDispatcher()));
 
