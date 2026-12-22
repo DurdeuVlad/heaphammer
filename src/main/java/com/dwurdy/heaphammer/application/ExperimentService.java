@@ -104,7 +104,8 @@ public class ExperimentService {
                     playerPort,
                     checkpoint,
                     completion,
-                    recoveryJournal
+                    recoveryJournal,
+                    platform::getTotalLoadedChunkCount
             );
         } else if (plan.spec().scenarioId().equals(ScenarioId.ENTITIES)
                 && plan.spec().entityProfile() != EntityWorkloadProfile.TRANSIENT) {
