@@ -27,8 +27,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkConstants;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,7 +46,7 @@ import java.util.function.Supplier;
  * "ServerPlayer" or "getPlayerList" by name only ever worked in the development environment.
  */
 public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 

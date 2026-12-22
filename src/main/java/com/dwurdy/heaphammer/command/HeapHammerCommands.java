@@ -27,8 +27,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -41,7 +41,7 @@ import java.util.Optional;
  * Brigadier command tree registration for HeapHammer (Sections 7, 8, 9, 10).
  */
 public class HeapHammerCommands {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-commands");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-commands");
     private static final String STARTED_HINT = "\nThe verdict appears here when it is done. /hh status shows the progress.";
 
     private final PlatformAdapter platform;
