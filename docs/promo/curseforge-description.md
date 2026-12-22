@@ -1,4 +1,4 @@
-![HeapHammer](https://media.forgecdn.net/attachments/2447/849/heaphammer-banner-png.png)
+![HeapHammer](https://media.forgecdn.net/attachments/2460/9/heaphammer-banner-png.png)
 
 **Find the mod that leaks memory before your players do.** HeapHammer is a server-side test that compresses a day of player traffic into a run of a minute or two, then tells you in one word whether memory came back: **PASS** or **SUSPICIOUS**. Players install nothing.
 
