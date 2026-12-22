@@ -12,8 +12,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Set;
 import java.util.UUID;
@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * sees the same synthetic player path as production integrations.
  */
 public final class PlayerSessionLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-PlayerSessionLeak");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-PlayerSessionLeak");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final ConcurrentHashMap<UUID, PlayerSessionRecord> CLEAN_SESSIONS = new ConcurrentHashMap<>();
     private static final CopyOnWriteArrayList<PlayerSessionRecord> LEAKED_SESSIONS = new CopyOnWriteArrayList<>();

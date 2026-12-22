@@ -10,8 +10,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Set;
 import java.util.UUID;
@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * append-only list, matching the "old player still in the map" bug class.
  */
 public final class CloneCacheLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-CloneCacheLeak");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-CloneCacheLeak");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final ConcurrentHashMap<UUID, CloneSessionRecord> CLEAN_SESSIONS = new ConcurrentHashMap<>();
     private static final CopyOnWriteArrayList<CloneSessionRecord> LEAKED_CLONES = new CopyOnWriteArrayList<>();

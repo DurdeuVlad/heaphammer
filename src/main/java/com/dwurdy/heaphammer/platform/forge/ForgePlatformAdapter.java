@@ -3,8 +3,8 @@ package com.dwurdy.heaphammer.platform.forge;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * Adheres strictly to docs/FORGE_1_12_2_BRIDGE.md.
  */
 public class ForgePlatformAdapter implements PlatformAdapter {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-forge");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-forge");
 
     private final ForgeChunkTicketManager ticketManager;
     private final List<Consumer<Long>> tickListeners = new CopyOnWriteArrayList<>();
@@ -64,7 +64,7 @@ public class ForgePlatformAdapter implements PlatformAdapter {
      * Reads the build-time version filtered into heaphammer-version.properties
      * so the legacy adapter cannot drift from the release artifact metadata.
      */
-    private static String heapHammerVersion() {
+    static String heapHammerVersion() {
         Properties props = new Properties();
         try (java.io.InputStream in = ForgePlatformAdapter.class
                 .getResourceAsStream("/heaphammer-version.properties")) {

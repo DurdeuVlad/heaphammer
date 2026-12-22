@@ -10,8 +10,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * When Mod A is present, it subscribes uncleaned closures into Mod A's EventBus -> SUSPICIOUS.
  */
 public class CrossModConsumerMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-CrossModConsumer");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-CrossModConsumer");
     private static final String CORE_MOD_ID = "testmod-crossmod-core";
 
     private static final AtomicBoolean CORE_MOD_ACTIVE = new AtomicBoolean(false);

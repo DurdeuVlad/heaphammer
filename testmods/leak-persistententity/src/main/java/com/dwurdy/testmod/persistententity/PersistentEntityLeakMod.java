@@ -10,8 +10,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * LEAK mode. It does not write world-store files directly.
  */
 public final class PersistentEntityLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-PersistentEntityLeak");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-PersistentEntityLeak");
     private static final ConcurrentHashMap<UUID, PersistentEntityRecord> CLEAN_ENTITIES = new ConcurrentHashMap<>();
     private static final CopyOnWriteArrayList<PersistentEntityRecord> LEAKED_ENTITIES = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean ACTIVE = new AtomicBoolean(false);
