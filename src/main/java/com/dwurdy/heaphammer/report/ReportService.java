@@ -140,4 +140,17 @@ public class ReportService {
         sb.append("Canonical Replay: ").append(report.canonicalCommand()).append("\n");
         return sb.toString();
     }
+
+    /** The result of a run in a few lines, for the people who are waiting for it. */
+    public static List<String> formatVerdict(ExperimentReport report) {
+        List<String> lines = new ArrayList<>();
+        lines.add("[HeapHammer] " + report.spec().scenarioId().value() + " test "
+                + report.status().toLowerCase(Locale.ROOT) + " after " + report.durationMs() / 1000 + "s. "
+                + report.detection().rationale());
+        for (String warning : report.warnings()) {
+            lines.add("Warning: " + warning);
+        }
+        lines.add("Details: /hh report show last");
+        return lines;
+    }
 }

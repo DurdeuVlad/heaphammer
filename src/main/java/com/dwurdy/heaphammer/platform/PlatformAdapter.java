@@ -47,6 +47,13 @@ public interface PlatformAdapter {
     boolean isServerReady();
 
     /**
+     * Shows a message in the chat of every operator who is online. May be called from any thread.
+     * The console gets the same text through the log.
+     */
+    default void tellOperators(String message) {
+    }
+
+    /**
      * Returns the explicit runtime capability matrix. Adapters that do not
      * implement a 1.1.0 extension must report it as unsupported rather than
      * silently simulating the behavior.

@@ -30,6 +30,7 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - Starting a second run no longer disturbs the one in progress.
 
 ### Added
+- **The verdict comes to you.** When a run ends, its result and warnings appear in the console and in the chat of every operator. Until now only a file name was logged.
 - **Verdicts name what leaks.** Every run counts the chunks, mobs, block entities and players that should be gone, and the verdict lists the ones that pile up (`320 of 320 Zombie`).
 - `--dimension=<id>` for every workload.
 - Warnings in the report for refused operations and for chunks that could not unload.
