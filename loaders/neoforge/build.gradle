@@ -100,6 +100,8 @@ def neoforgePin = project.findProperty('neoforge_version')?.toString()
 def neoforgeMajorMinor = neoforgePin ? neoforgePin.tokenize('.').take(2).join('.') : neoforgePin
 
 processResources {
+	// Without this an incremental build keeps the old version in the jar.
+	inputs.property 'version', project.version
 	filesMatching('META-INF/neoforge.mods.toml') {
 		expand 'version': project.version,
 				'mc_version_range': "[${mcVersion},)",

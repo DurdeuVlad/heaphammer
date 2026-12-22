@@ -72,14 +72,19 @@ public final class DiagnosticCaptureService implements AutoCloseable {
         if (config.collectors.isEmpty()) {
             return CompletableFuture.completedFuture(CaptureResult.empty());
         }
-        return CompletableFuture.supplyAsync(() -> captureNow(config, phase, explicitGc), worker);
+        // Count survivors here, on the server thread and right after its GC. The worker gets to it
+        // only once the next cycle is running, and then counts players and mobs that belong there.
+        RetentionSnapshot retention = config.collectors.contains(DiagnosticCollector.RETENTION)
+                ? retentionTracker.snapshot() : null;
+        return CompletableFuture.supplyAsync(() -> captureNow(config, phase, explicitGc, retention), worker);
     }
 
     public boolean isEnabled() {
         return !configuration.collectors.isEmpty();
     }
 
-    private CaptureResult captureNow(Configuration config, CheckpointPhase phase, boolean explicitGc) {
+    private CaptureResult captureNow(Configuration config, CheckpointPhase phase, boolean explicitGc,
+                                     RetentionSnapshot retention) {
         List<String> warnings = new ArrayList<>();
         if (explicitGc) {
             try {
@@ -95,17 +100,12 @@ public final class DiagnosticCaptureService implements AutoCloseable {
         if (config.collectors.contains(DiagnosticCollector.HISTOGRAM)
                 && (phase == CheckpointPhase.BASELINE || phase == CheckpointPhase.FINAL_CLEANUP)) {
             try {
-                histogram = histogramCollector.capture(50).orElse(null);
+                histogram = histogramCollector.capture(0).orElse(null);
                 if (histogram == null) warnings.add("JVM class histogram unavailable");
             } catch (RuntimeException e) {
                 warnings.add("JVM class histogram failed: " + e.getMessage());
                 LOGGER.debug("Histogram capture failed", e);
             }
-        }
-
-        RetentionSnapshot retention = null;
-        if (config.collectors.contains(DiagnosticCollector.RETENTION)) {
-            retention = retentionTracker.snapshot();
         }
 
         WorldStoreSnapshot worldStore = null;

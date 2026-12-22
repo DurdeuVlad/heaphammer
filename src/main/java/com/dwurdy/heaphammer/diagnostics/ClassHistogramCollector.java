@@ -52,9 +52,10 @@ public class ClassHistogramCollector {
     }
 
     /**
-     * Captures a live JVM class histogram.
+     * Captures a histogram of live (reachable) objects. The JVM runs a full GC first. Passing
+     * "-all" here would skip that GC and count garbage as if it were retained.
      *
-     * @param limit maximum entries to retain in the histogram
+     * @param limit maximum entries to retain in the histogram, or 0 for every class
      * @return Optional containing the ClassHistogram if successful, or empty if unsupported
      */
     public Optional<ClassHistogram> capture(int limit) {
@@ -66,7 +67,7 @@ public class ClassHistogramCollector {
             Object result = mBeanServer.invoke(
                     diagnosticCommandName,
                     "gcClassHistogram",
-                    new Object[]{new String[]{"-all"}},
+                    new Object[]{new String[0]},
                     new String[]{"[Ljava.lang.String;"}
             );
 

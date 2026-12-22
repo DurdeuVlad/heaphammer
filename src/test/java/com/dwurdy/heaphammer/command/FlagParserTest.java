@@ -4,6 +4,7 @@ import com.dwurdy.heaphammer.command.argument.FlagParser;
 import com.dwurdy.heaphammer.domain.DiagnosticCollector;
 import com.dwurdy.heaphammer.domain.EntityWorkloadProfile;
 import com.dwurdy.heaphammer.domain.ExperimentSpec;
+import com.dwurdy.heaphammer.domain.ScenarioId;
 import com.dwurdy.heaphammer.domain.PlayerAction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -129,5 +130,33 @@ class FlagParserTest {
         ExperimentSpec spec = FlagParser.parseBlockScopedSpec(new String[]{"--radius=100"}, 0,
                 com.dwurdy.heaphammer.domain.ScenarioId.ENTITIES, 0, 0, 4);
         assertEquals(100, spec.radius());
+    }
+
+    @Test
+    @DisplayName("Plain run commands get defaults that can carry a verdict")
+    void plainCommandDefaults() {
+        ExperimentSpec chunks = FlagParser.parseSpec(new String[0], 0, 100, -7);
+        assertEquals(8, chunks.iterations());
+        assertEquals(2, chunks.warmupIterations());
+        assertEquals(40, chunks.batchSize());
+        assertTrue(chunks.explicitGc());
+        assertTrue(chunks.diagnosticCollectors().contains(DiagnosticCollector.RETENTION));
+        // Clear of the chunks a player with view distance 32 keeps loaded, even at the near edge.
+        assertTrue(chunks.centerX() - chunks.radius() >= 100 + 45, "center " + chunks.centerX());
+        assertEquals(-7, chunks.centerZ());
+
+        ExperimentSpec entities = FlagParser.parseBlockScopedSpec(new String[0], 0, ScenarioId.ENTITIES, 5, 6, 4);
+        assertEquals(40, entities.batchSize());
+        assertEquals(5, entities.centerX());
+        assertTrue(FlagParser.parseSpec(new String[]{"--diagnostics=none"}, 0, 0, 0).diagnosticCollectors().isEmpty());
+    }
+
+    @Test
+    @DisplayName("A center that cannot be read is an error, not a silent default")
+    void malformedCenterIsRejected() {
+        assertThrows(IllegalArgumentException.class,
+                () -> FlagParser.parseSpec(new String[]{"--center=abc,1"}, 0, 0, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> FlagParser.parseSpec(new String[]{"--center=5"}, 0, 0, 0));
     }
 }
