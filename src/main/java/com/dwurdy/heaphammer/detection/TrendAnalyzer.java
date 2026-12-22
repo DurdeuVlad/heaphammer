@@ -31,6 +31,8 @@ public class TrendAnalyzer {
     /** Objects that should be gone but stay, per cycle. One every other cycle on a straight line is a leak. */
     private static final double MIN_RETAINED_PER_CYCLE = 0.5;
     private static final double RETENTION_MIN_R_SQUARED = 0.80;
+    /** A leak's median step is close to its slope; below this share the slope comes from a single jump. */
+    private static final double MIN_USUAL_STEP_SHARE = 0.7;
     private static final int MAX_LISTED_SURVIVORS = 4;
 
     private final double slopeThresholdBytes;
@@ -180,6 +182,22 @@ public class TrendAnalyzer {
             );
         }
 
+        // A leak adds about the same amount every cycle. When the usual step is far below the fitted
+        // slope, one jump made the slope: a server that has just started fills a cache in one go.
+        double usualStep = medianStep(y);
+        if (slope > slopeThresholdBytes && rSquared >= minRSquared && netDeltaBytes > 0
+                && usualStep < slope * MIN_USUAL_STEP_SHARE) {
+            return new DetectionResult(
+                    DetectionClassification.INCONCLUSIVE,
+                    0.50, slope, rSquared, netDeltaBytes, false,
+                    String.format(Locale.ROOT,
+                            "INCONCLUSIVE: Memory grew by %.2f MB, but mostly in one jump and not a little every cycle "
+                                    + "(usual step %+.2f MB). Something filled a cache once, as a server does when it has "
+                                    + "just started. Run the same command again: a leak keeps growing.",
+                            (y[n - 1] - y[0]) / (1024.0 * 1024.0), usualStep / (1024.0 * 1024.0))
+            );
+        }
+
         if (slope > slopeThresholdBytes && rSquared >= minRSquared && netDeltaBytes > 0) {
             // Statistical confidence scoring
             double confidence;
@@ -262,6 +280,16 @@ public class TrendAnalyzer {
                 DetectionClassification.INCONCLUSIVE,
                 0.0, result.slopeBytesPerCycle(), result.rSquared(), result.netDeltaBytes(), false,
                 "INCONCLUSIVE: Not one operation of the workload succeeded, so nothing was tested. See the warnings.");
+    }
+
+    private static double medianStep(double[] heap) {
+        double[] steps = new double[heap.length - 1];
+        for (int i = 1; i < heap.length; i++) {
+            steps[i - 1] = heap[i] - heap[i - 1];
+        }
+        java.util.Arrays.sort(steps);
+        int middle = steps.length / 2;
+        return steps.length % 2 == 1 ? steps[middle] : (steps[middle - 1] + steps[middle]) / 2.0;
     }
 
     private static LinearRegression regressionOf(List<Checkpoint> points) {
