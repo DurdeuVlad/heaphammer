@@ -7,6 +7,10 @@ import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
 import com.google.common.collect.Iterables;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.Util;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
@@ -216,6 +220,19 @@ public class DirectForgePlatformAdapter extends ForgePlatformAdapter {
     public boolean isServerReady() {
         MinecraftServer server = serverSupplier.get();
         return server != null && server.isRunning();
+    }
+
+    @Override
+    public void tellOperators(String message) {
+        MinecraftServer server = serverSupplier.get();
+        if (server == null) return;
+        server.execute(() -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.hasPermissions(2)) {
+                    player.sendMessage(new TextComponent(message).withStyle(ChatFormatting.GOLD), Util.NIL_UUID);
+                }
+            }
+        });
     }
 
     @Override

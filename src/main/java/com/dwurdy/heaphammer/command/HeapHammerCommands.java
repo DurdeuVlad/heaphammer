@@ -42,6 +42,7 @@ import java.util.Optional;
  */
 public class HeapHammerCommands {
     private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-commands");
+    private static final String STARTED_HINT = "\nThe verdict appears here when it is done. /hh status shows the progress.";
 
     private final PlatformAdapter platform;
     private final ExperimentService experimentService;
@@ -494,7 +495,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(new TextComponent(
-                    "Started Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, radius " + spec.radius() + ")"
+                    "Started Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, radius " + spec.radius() + ")" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(new TextComponent("Invalid parameter: " + e.getMessage()));
@@ -550,7 +551,7 @@ public class HeapHammerCommands {
             experimentService.start(plan);
             ctx.getSource().sendSuccess(new TextComponent(
                     "Started Player Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " +
-                            spec.loginsPerCycle() + " logins/cycle)"
+                            spec.loginsPerCycle() + " logins/cycle)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(new TextComponent("Invalid parameter: " + e.getMessage()));
@@ -606,7 +607,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(new TextComponent(
-                    "Started Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " entities/batch)"
+                    "Started Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " entities/batch)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(new TextComponent("Invalid parameter: " + e.getMessage()));
@@ -662,7 +663,7 @@ public class HeapHammerCommands {
             checkpointService.configure(plan.spec(), platform);
             experimentService.start(plan);
             ctx.getSource().sendSuccess(new TextComponent(
-                    "Started Block Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " block entities/batch)"
+                    "Started Block Entity Experiment: " + plan.id() + " (" + spec.iterations() + " cycles, " + spec.batchSize() + " block entities/batch)" + STARTED_HINT
             ).withStyle(ChatFormatting.GOLD), true);
         } catch (IllegalArgumentException e) {
             ctx.getSource().sendFailure(new TextComponent("Invalid parameter: " + e.getMessage()));
@@ -950,6 +951,10 @@ public class HeapHammerCommands {
                 LOGGER.info("Report saved successfully: {}", path.toAbsolutePath());
             } catch (IOException e) {
                 LOGGER.error("Failed to save experiment report", e);
+            }
+            for (String line : ReportService.formatVerdict(report)) {
+                LOGGER.info(line);
+                platform.tellOperators(line);
             }
         }).exceptionally(error -> {
             LOGGER.error("Asynchronous diagnostic capture failed; report not written", error);
