@@ -1,8 +1,5 @@
 package com.dwurdy.heaphammer.domain;
 
-import java.util.HashMap;
-
-
 import com.github.bsideup.jabel.Desugar;
 
 import java.util.Collections;
@@ -27,6 +24,6 @@ public record EnvironmentFingerprint(
         Objects.requireNonNull(minecraftVersion, "minecraftVersion must not be null");
         Objects.requireNonNull(loaderVersion, "loaderVersion must not be null");
         Objects.requireNonNull(javaVersion, "javaVersion must not be null");
-        installedMods = (installedMods == null) ? Collections.emptyMap() : Collections.unmodifiableMap(Collections.unmodifiableMap(new HashMap<>(installedMods)));
+        installedMods = (installedMods == null) ? Collections.emptyMap() : Collections.unmodifiableMap(new java.util.HashMap<>(installedMods));
     }
 }

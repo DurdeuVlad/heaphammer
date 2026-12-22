@@ -72,6 +72,22 @@ class ClassHistogramCollectorTest {
     }
 
     @Test
+    @DisplayName("Diff leaves out the histograms HeapHammer itself keeps")
+    void testDiffSkipsOwnBookkeeping() {
+        String own = "com.dwurdy.heaphammer.diagnostics.ClassHistogramEntry";
+        String leaked = "com.dwurdy.heaphammer.fixture.SomeLeakedThing";
+        ClassHistogram base = new ClassHistogram(1L, 0L, 0L, List.of());
+        ClassHistogram current = new ClassHistogram(2L, 30L, 3000L, List.of(
+                new ClassHistogramEntry(1, own, 20L, 2000L),
+                new ClassHistogramEntry(2, leaked, 10L, 1000L)));
+
+        List<HistogramDiffEntry> growing = current.diff(base, 5).topGrowingClasses();
+
+        assertEquals(1, growing.size());
+        assertEquals(leaked, growing.get(0).className());
+    }
+
+    @Test
     @DisplayName("Live histogram capture runs cleanly if MBean is present")
     void testLiveCapture() {
         ClassHistogramCollector collector = new ClassHistogramCollector();
@@ -81,5 +97,26 @@ class ClassHistogramCollectorTest {
             assertFalse(capture.get().entries().isEmpty());
             assertTrue(capture.get().totalInstances() > 0);
         }
+    }
+
+    private static final class Garbage {
+        final long[] payload = new long[4];
+    }
+
+    @Test
+    @DisplayName("Live histogram leaves out unreachable objects")
+    void testLiveCaptureExcludesGarbage() {
+        ClassHistogramCollector collector = new ClassHistogramCollector();
+        org.junit.jupiter.api.Assumptions.assumeTrue(collector.isSupported());
+        long sum = 0;
+        for (int i = 0; i < 50_000; i++) {
+            sum += new Garbage().payload.length;
+        }
+        assertEquals(200_000L, sum);
+
+        long counted = collector.capture(0).get().entries().stream()
+                .filter(e -> e.className().equals(Garbage.class.getName()))
+                .mapToLong(ClassHistogramEntry::instances).sum();
+        assertTrue(counted < 10, "unreachable objects were counted: " + counted);
     }
 }

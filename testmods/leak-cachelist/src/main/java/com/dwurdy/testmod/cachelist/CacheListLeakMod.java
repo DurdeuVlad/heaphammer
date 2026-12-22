@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * and the copycats+/ModernFix/FerriteCore blockstate-cache conflicts.
  */
 public final class CacheListLeakMod implements ModInitializer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("TestMod-CacheListLeak");
+    private static final Logger LOGGER = LogManager.getLogger("TestMod-CacheListLeak");
     /** The shared list an intrusive optimizer would clear. */
     private static final List<String> CACHE = new CopyOnWriteArrayList<>();
     private static final int CLEAN_AUDIT_CAP = 256;

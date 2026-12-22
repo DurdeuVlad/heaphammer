@@ -1,8 +1,7 @@
 package com.dwurdy.heaphammer.scenario.chunks;
 
-import com.github.bsideup.jabel.Desugar;
-
 import com.dwurdy.heaphammer.domain.ExperimentSpec;
+import com.github.bsideup.jabel.Desugar;
 
 import java.util.List;
 

@@ -1,9 +1,8 @@
 package com.dwurdy.heaphammer.domain;
 
-import java.util.ArrayList;
-
-
 import com.github.bsideup.jabel.Desugar;
+
+import java.util.ArrayList;
 
 import com.dwurdy.heaphammer.scenario.blockentities.ResolvedBlockEntityOperation;
 import com.dwurdy.heaphammer.scenario.entities.ResolvedEntityOperation;

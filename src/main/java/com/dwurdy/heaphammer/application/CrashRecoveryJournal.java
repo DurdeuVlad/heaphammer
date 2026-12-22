@@ -1,12 +1,13 @@
 package com.dwurdy.heaphammer.application;
 
 import com.github.bsideup.jabel.Desugar;
+
 import com.dwurdy.heaphammer.domain.ExperimentPlan;
 import com.dwurdy.heaphammer.infrastructure.FileStorage;
 import com.dwurdy.heaphammer.infrastructure.json.GsonCodec;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,11 +24,11 @@ import java.util.concurrent.atomic.AtomicLong;
  * to ensure deterministic cleanup and recovery if the server crashes or halts during execution.
  */
 public class CrashRecoveryJournal {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-recovery");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-recovery");
     public static final String DEFAULT_JOURNAL_PATH = "heaphammer/active_run_journal.json";
 
     @Desugar
-    public record BlockPosRecord(int x, int y, int z) {}
+public record BlockPosRecord(int x, int y, int z) {}
 
     public static class JournalState {
         public String runId;

@@ -1,8 +1,5 @@
 package com.dwurdy.heaphammer.report;
 
-import java.util.Collections;
-
-
 import com.dwurdy.heaphammer.domain.ExperimentId;
 import com.dwurdy.heaphammer.domain.ExperimentPlan;
 import com.dwurdy.heaphammer.infrastructure.FileStorage;
@@ -12,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;

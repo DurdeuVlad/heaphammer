@@ -2,16 +2,19 @@ package com.dwurdy.heaphammer.platform;
 
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.PlayerAction;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -22,6 +25,7 @@ import java.util.function.Supplier;
  * respawn, and disconnect path when the running version exposes it.
  */
 public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort {
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final String[] PLAYER_CLASS_NAMES = {
             "net.minecraft.server.level.ServerPlayer",
@@ -42,9 +46,19 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
     private final Supplier<?> serverSupplier;
     private volatile RetentionTracker retentionTracker;
+    private String lastJoinFailure;
+    private String loggedJoinFailure;
+
+    private final BiConsumer<Object, Object> beforeLogin;
 
     public ReflectivePlayerLifecyclePort(Supplier<?> serverSupplier) {
+        this(serverSupplier, (connection, profile) -> { });
+    }
+
+    /** @param beforeLogin gets the connection and the profile before each login, to tell other mods about it */
+    public ReflectivePlayerLifecyclePort(Supplier<?> serverSupplier, BiConsumer<Object, Object> beforeLogin) {
         this.serverSupplier = serverSupplier;
+        this.beforeLogin = beforeLogin;
     }
 
     public void attach(RetentionTracker tracker) {
@@ -55,24 +69,27 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
     public UUID join(String dimension, String profileName, UUID playerId, double x, double y, double z) {
         Object server = serverSupplier.get();
         Object playerList = value(invoke(server, "getPlayerList"));
-        if (server == null || playerList == null || value(invoke(playerList, "getPlayer", playerId)) != null) {
-            return null;
-        }
+        lastJoinFailure = null;
+        if (server == null || playerList == null) return joinFailed("the server has no player list");
+        if (value(invoke(playerList, "getPlayer", playerId)) != null) return joinFailed("the test player is already online");
 
         Object level = findLevel(server, dimension);
         Object profile = construct("com.mojang.authlib.GameProfile", playerId, profileName);
         Object cookie = createInitialCookie(profile);
         Object clientInformation = value(invoke(cookie, "clientInformation"));
-        if (level == null || profile == null) {
-            return null;
-        }
+        if (level == null || profile == null) return joinFailed("no such dimension or player profile");
 
-        Invocation loginCheck = invoke(playerList, "canPlayerLogin", new InetSocketAddress("127.0.0.1", 0), profile);
-        if (loginCheck.found && loginCheck.value != null) return null;
-
-        Object player = constructPlayer(server, level, profile, clientInformation);
+        // The whitelist and the player limit are not asked: they guard against outsiders, and a
+        // test login refused by them would make this workload useless on every whitelisted server.
         Object connection = constructConnection();
-        if (player == null || connection == null) return null;
+        if (connection == null) return joinFailed("this Minecraft version has no compatible connection class");
+        try {
+            beforeLogin.accept(connection, profile);
+        } catch (RuntimeException | LinkageError error) {
+            return joinFailed(error);
+        }
+        Object player = constructPlayer(server, level, profile, clientInformation);
+        if (player == null) return joinFailed("this Minecraft version has no compatible player class");
 
         invoke(player, "setPos", x, y, z);
         Invocation placed = invoke(playerList, "placeNewPlayer", connection, player, cookie);
@@ -81,7 +98,13 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
         // historical runtimes the player-list lookup becomes visible only
         // after this call returns, so immediate list visibility is only a
         // fallback for runtimes that do not report the invocation cleanly.
-        if (!placed.found && !isPlayerTracked(playerList, player, playerId)) return null;
+        if (!placed.found && !isPlayerTracked(playerList, player, playerId)) {
+            discardUnplacedPlayer(playerList, player, playerId);
+            return placed.failure != null ? joinFailed(placed.failure) : joinFailed("the login did not complete");
+        }
+        if (placed.failure != null) {
+            LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", placed.failure);
+        }
 
         // placeNewPlayer relocates fresh players to the world spawn point,
         // overriding the earlier setPos. Re-apply the planned position so
@@ -96,6 +119,71 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
         RetentionTracker tracker = retentionTracker;
         if (tracker != null) tracker.observe(player.getClass().getName(), player);
         return playerId;
+    }
+
+    @Override
+    public String lastJoinFailure() {
+        return lastJoinFailure;
+    }
+
+    /** Every login of a run fails the same way, so the log names the guilty mod once and not hundreds of times. */
+    private UUID joinFailed(Throwable error) {
+        String reason = String.valueOf(error);
+        if (!reason.equals(loggedJoinFailure)) {
+            loggedJoinFailure = reason;
+            LOGGER.warn("A test login was refused. The mod that caused it is in this stack trace:", error);
+        }
+        return joinFailed(reason);
+    }
+
+    private UUID joinFailed(String reason) {
+        lastJoinFailure = reason;
+        return null;
+    }
+
+    /**
+     * Creating a server player already registers its advancement listeners and statistics under
+     * its UUID, and only a completed login has a logout that takes them out again. Without this,
+     * every login another mod interrupts would leave about 3 MB behind in a large pack.
+     */
+    static void discardUnplacedPlayer(Object playerList, Object player, UUID playerId) {
+        invoke(value(invoke(player, "getAdvancements")), "stopListening");
+        forgetPlayer(playerList, playerId);
+    }
+
+    /** Drops every per-player entry of the player list. Goes by field type, so it needs no mapped names. */
+    public static void forgetPlayer(Object playerList, UUID playerId) {
+        for (Class<?> type = playerList.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !Map.class.isAssignableFrom(field.getType())) continue;
+                try {
+                    field.setAccessible(true);
+                    Map<?, ?> byPlayer = (Map<?, ?>) field.get(playerList);
+                    if (byPlayer != null) byPlayer.remove(playerId);
+                } catch (Exception ignored) {
+                    // An unmodifiable or unrelated map holds nothing of this player.
+                }
+            }
+        }
+    }
+
+    @Override
+    public List<int[]> chunksSeenByPlayers(String dimension, double x, double z) {
+        Object server = serverSupplier.get();
+        Object level = findLevel(server, dimension);
+        if (level == null) return Collections.emptyList();
+        Object viewDistance = value(invoke(value(invoke(server, "getPlayerList")), "getViewDistance"));
+        Object spawn = value(invoke(level, "getSharedSpawnPos"));
+        Object spawnX = value(invoke(spawn, "getX"));
+        Object spawnZ = value(invoke(spawn, "getZ"));
+        return PlayerViewArea.chunks(viewDistance instanceof Integer ? (Integer) viewDistance : 10, x, z,
+                spawnX instanceof Integer ? (Integer) spawnX : (int) x,
+                spawnZ instanceof Integer ? (Integer) spawnZ : (int) z);
+    }
+
+    @Override
+    public void loadChunk(String dimension, int chunkX, int chunkZ) {
+        invoke(findLevel(serverSupplier.get(), dimension), "getChunk", chunkX, chunkZ);
     }
 
     @Override
@@ -254,7 +342,12 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
             for (int i = 2; i < types.length; i++) args[i] = defaultValue(types[i]);
             try {
                 method.setAccessible(true);
-                return method.invoke(playerList, args) != null;
+                Object respawned = method.invoke(playerList, args);
+                // The packet handler that normally asks for a respawn points itself at the new
+                // player. Skipping that made the later logout remove the old one and leave the
+                // new one online for good.
+                if (respawned != null) setFieldValue(fieldValue(respawned, "connection"), "player", respawned);
+                return respawned != null;
             } catch (Exception ignored) {
                 // Try another version-specific overload, if present.
             }
@@ -447,6 +540,15 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
         Class<?> protocolType = load("net.minecraft.network.ConnectionProtocol");
         Object play = enumConstant(protocolType, "PLAY");
         if (play != null && !configurePlayProtocol(connection, channel, play)) return false;
+        // NeoForge throws when a mod sends a payload to a client that never announced it. Mods such
+        // as KubeJS send one during login, so without a full handshake every test login beside them
+        // failed. This is the same setup NeoForge gives the mock players of its own game tests.
+        Invocation handshake = invokeStatic("net.neoforged.neoforge.network.registration.NetworkRegistry",
+                "configureMockConnection", connection);
+        if (handshake.failure != null) {
+            LOGGER.warn("Test logins run without the NeoForge handshake; mods that send login payloads will refuse them",
+                    handshake.failure);
+        }
         return true;
     }
 

@@ -11,8 +11,8 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +20,7 @@ import java.util.List;
 /** Disposable Forge 1.7.10 fixture that intentionally retains loaded chunks. */
 @Mod(modid = "hhleak1710", name = "HeapHammer Forge Leak Fixture", version = "1.0.0")
 public class ForgeChunkLeakMod1710 {
-    private static final Logger LOGGER = LoggerFactory.getLogger("HHLeak-Forge1710");
+    private static final Logger LOGGER = LogManager.getLogger("HHLeak-Forge1710");
     private static final List<Chunk> RETAINED_CHUNKS = new ArrayList<Chunk>();
 
     @Mod.EventHandler
