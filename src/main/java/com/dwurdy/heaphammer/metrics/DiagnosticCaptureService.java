@@ -11,8 +11,8 @@ import com.dwurdy.heaphammer.domain.CheckpointPhase;
 import com.dwurdy.heaphammer.domain.DiagnosticCollector;
 import com.dwurdy.heaphammer.domain.ExperimentSpec;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,7 +29,7 @@ import java.util.concurrent.Executors;
  * The platform hooks supplied here must themselves be thread-safe and must not retain live game objects.
  */
 public final class DiagnosticCaptureService implements AutoCloseable {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DiagnosticCaptureService.class);
+    private static final Logger LOGGER = LogManager.getLogger(DiagnosticCaptureService.class);
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "heaphammer-diagnostics");
