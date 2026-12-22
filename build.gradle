@@ -270,12 +270,12 @@ tasks.withType(org.gradle.language.jvm.tasks.ProcessResources).configureEach {
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = targetJavaVersion
 	it.options.encoding = "UTF-8"
+	// JDK 17, because Jabel does not work with newer ones and every source set sees it.
+	it.javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
 }
 
 // Only the mod itself; its tests and the leak fixtures are developer tools and stay on java_version.
-// Compiled with JDK 17, because Jabel does not work with newer ones.
 compileJava {
-	javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
 	options.release = 8
 }
 

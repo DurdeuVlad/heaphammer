@@ -129,7 +129,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
         } else if (action == PlayerAction.DIMCHANGE) {
             ServerLevel target = level(targetDimension);
             done = target != null;
-            if (done) player.teleportTo(target, x, y, z, player.getYRot(), player.getXRot());
+            if (done) player.teleportTo(target, x, y, z, player.yRot, player.xRot);
         } else if (action == PlayerAction.RESPAWN) {
             ServerPlayer respawned = player.server.getPlayerList().respawn(player, false);
             // The packet handler that normally asks for a respawn does this; without it the logout
