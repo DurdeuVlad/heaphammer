@@ -19,6 +19,15 @@ public record ClassHistogram(
         entries = Collections.unmodifiableList(entries);
     }
 
+    /** Returns this snapshot with only its first {@code limit} entries; totals still cover every class. */
+    public ClassHistogram top(int limit) {
+        return entries.size() <= limit ? this
+                : new ClassHistogram(timestamp, totalInstances, totalBytes, new ArrayList<>(entries.subList(0, limit)));
+    }
+
+    /** HeapHammer's own histograms and census; they would top the list of growing classes. */
+    private static final String OWN_BOOKKEEPING = "com.dwurdy.heaphammer.diagnostics.";
+
     /**
      * Computes the differential growth comparing this target histogram against a baseline.
      *
@@ -42,6 +51,9 @@ public record ClassHistogram(
 
         List<HistogramDiffEntry> diffEntries = new ArrayList<>();
         for (ClassHistogramEntry current : entries) {
+            if (current.className().startsWith(OWN_BOOKKEEPING)) {
+                continue;
+            }
             ClassHistogramEntry base = baseMap.get(current.className());
             long baseInstances = (base != null) ? base.instances() : 0L;
             long baseBytes = (base != null) ? base.bytes() : 0L;

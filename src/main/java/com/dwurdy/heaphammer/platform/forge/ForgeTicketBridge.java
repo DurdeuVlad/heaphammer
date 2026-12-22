@@ -3,7 +3,7 @@ package com.dwurdy.heaphammer.platform.forge;
 /**
  * Bridge interface decoupling ForgeChunkManager operations from specific MinecraftForge runtime jars.
  * This allows HeapHammer to run unit tests and portable analysis without requiring
- * Forge 1.12.2 build classpath dependencies during compilation.
+ * Forge 1.7.10 build classpath dependencies during compilation.
  */
 public interface ForgeTicketBridge {
 

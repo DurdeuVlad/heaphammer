@@ -24,11 +24,11 @@ public class ForgePlatformAdapterTest {
     }
 
     @Test
-    @DisplayName("Fingerprint captures Forge 1.12.2 metadata correctly")
+    @DisplayName("Fingerprint captures Forge 1.7.10 metadata correctly")
     void testCaptureFingerprint() {
         EnvironmentFingerprint fp = adapter.captureFingerprint();
         assertNotNull(fp);
-        assertEquals("1.12.2", fp.minecraftVersion());
+        assertEquals("1.7.10", fp.minecraftVersion());
         assertTrue(fp.loaderVersion().contains("forge"));
         assertNotNull(fp.heapHammerVersion());
         assertTrue(fp.installedMods().containsKey("forge"));

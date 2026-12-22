@@ -182,7 +182,7 @@ $TestCommands = @(
 )
 
 # Step 3: Launch Dedicated Server Process
-Write-Host "`n[Step 1] Launching Minecraft dedicated server (Fabric 1.21.1)..." -ForegroundColor Yellow
+Write-Host "`n[Step 1] Launching Minecraft dedicated server..." -ForegroundColor Yellow
 
 $pinfo = New-Object System.Diagnostics.ProcessStartInfo
 $pinfo.FileName = "cmd.exe"

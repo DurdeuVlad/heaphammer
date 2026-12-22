@@ -25,6 +25,45 @@ class ReflectivePlayerLifecyclePortTest {
     }
 
     @Test
+    void refusedLoginLeavesNothingInThePlayerList() {
+        UUID refused = UUID.randomUUID();
+        UUID online = UUID.randomUUID();
+        PlayerListWithData playerList = new PlayerListWithData();
+        PlayerWithAdvancements player = new PlayerWithAdvancements();
+        for (UUID id : new UUID[]{refused, online}) {
+            playerList.stats.put(id, "stats");
+            playerList.advancements.put(id, "advancements");
+        }
+
+        ReflectivePlayerLifecyclePort.discardUnplacedPlayer(playerList, player, refused);
+
+        assertEquals(Collections.singleton(online), playerList.stats.keySet());
+        assertEquals(Collections.singleton(online), playerList.advancements.keySet());
+        assertTrue(player.advancements.stopped);
+    }
+
+    private static final class PlayerListWithData {
+        private final java.util.Map<UUID, String> stats = new java.util.HashMap<>();
+        private final java.util.Map<UUID, String> advancements = new java.util.HashMap<>();
+    }
+
+    private static final class PlayerWithAdvancements {
+        private final Advancements advancements = new Advancements();
+
+        public Advancements getAdvancements() {
+            return advancements;
+        }
+    }
+
+    private static final class Advancements {
+        private boolean stopped;
+
+        public void stopListening() {
+            stopped = true;
+        }
+    }
+
+    @Test
     void configuresSyntheticConnectionProtocolBeforePlacement() {
         FakeConnection connection = new FakeConnection();
         Object channel = new FakeChannel();
@@ -55,6 +94,33 @@ class ReflectivePlayerLifecyclePortTest {
         assertSame(player, listener.player);
         assertNull(networkConnection.packetListener);
         assertNull(networkConnection.disconnectListener);
+    }
+
+    @Test
+    void respawnHandsTheConnectionToTheNewPlayer() throws Exception {
+        FakePlayer before = new FakePlayer(UUID.randomUUID());
+        FakeListener listener = new FakeListener();
+        listener.player = before;
+        before.connection = listener;
+        RespawningPlayerList playerList = new RespawningPlayerList();
+
+        Method respawn = ReflectivePlayerLifecyclePort.class
+                .getDeclaredMethod("respawn", Object.class, Object.class);
+        respawn.setAccessible(true);
+
+        assertEquals(Boolean.TRUE, respawn.invoke(null, playerList, before));
+        // Logout removes listener.player: with the old one there, the new player stayed online.
+        assertSame(playerList.respawned, listener.player);
+    }
+
+    private static final class RespawningPlayerList {
+        private FakePlayer respawned;
+
+        public FakePlayer respawn(FakePlayer old, boolean keepEverything) {
+            respawned = new FakePlayer(UUID.randomUUID());
+            respawned.connection = old.connection;
+            return respawned;
+        }
     }
 
     @Test
@@ -192,7 +258,7 @@ class ReflectivePlayerLifecyclePortTest {
         }
 
         public String getName() {
-            return "hh_test_" + playerId.toString().replace("-", "").substring(0, 12);
+            return "hh_test_" + playerId.toString().replace("-", "").substring(0, 8);
         }
     }
 

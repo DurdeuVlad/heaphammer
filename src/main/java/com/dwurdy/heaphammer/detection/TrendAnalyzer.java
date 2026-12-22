@@ -21,6 +21,18 @@ public class TrendAnalyzer {
     /** Fewest post-warmup cleanup checkpoints a growth verdict may rest on; three points fit almost any line. */
     public static final int MIN_POINTS_FOR_GROWTH_VERDICT = 4;
 
+    /**
+     * Growth below the leak threshold that is still worth a second look. A clean server measured
+     * 0.03 to 0.12 MB/cycle, while keeping every chunk of the old default batch (9) cost only
+     * 1.5 MB/cycle and was reported as PASS.
+     */
+    public static final double SLOW_GROWTH_BYTES = 0.5 * 1024.0 * 1024.0;
+    private static final double SLOW_GROWTH_MIN_R_SQUARED = 0.90;
+    /** Objects that should be gone but stay, per cycle. One every other cycle on a straight line is a leak. */
+    private static final double MIN_RETAINED_PER_CYCLE = 0.5;
+    private static final double RETENTION_MIN_R_SQUARED = 0.80;
+    private static final int MAX_LISTED_SURVIVORS = 4;
+
     private final double slopeThresholdBytes;
     private final double minRSquared;
 
@@ -83,6 +95,49 @@ public class TrendAnalyzer {
         }
 
         // 4. Compute regression on retained heap
+        // FINAL_CLEANUP is taken in the same tick as the last ITERATION_CLEANUP, so it repeats that
+        // sample. As its own regression point it flattened real leaks: over three measured cycles
+        // the repeated value read as a plateau and the leak was reported as PASS.
+        long finalHeap = evalPoints.get(evalPoints.size() - 1).metrics().heapUsedBytes();
+        boolean hasIterationPoint = evalPoints.stream().anyMatch(cp -> cp.phase() == CheckpointPhase.ITERATION_CLEANUP);
+        if (hasIterationPoint) {
+            evalPoints.removeIf(cp -> cp.phase() == CheckpointPhase.FINAL_CLEANUP);
+        }
+        if (evalPoints.size() < 2) {
+            return new DetectionResult(
+                    DetectionClassification.INCONCLUSIVE,
+                    0.0, 0.0, 0.0, finalHeap - baselineHeap, false,
+                    "Insufficient post-warmup evaluation checkpoints (found " + evalPoints.size() + ", requires >= 2)."
+            );
+        }
+
+        // One large release (a cache being dropped, for example) outweighs every other point in a
+        // least-squares fit and hides a leak on either side of it, so only judge what follows it.
+        int start = 0;
+        for (int i = 1; i < evalPoints.size(); i++) {
+            long change = evalPoints.get(i).metrics().heapUsedBytes() - evalPoints.get(i - 1).metrics().heapUsedBytes();
+            if (change < -slopeThresholdBytes) {
+                start = i;
+            }
+        }
+        if (start > 0) {
+            long released = evalPoints.get(start - 1).metrics().heapUsedBytes() - evalPoints.get(start).metrics().heapUsedBytes();
+            int iteration = evalPoints.get(start).iteration();
+            LinearRegression wholeRun = regressionOf(evalPoints);
+            evalPoints = new ArrayList<>(evalPoints.subList(start, evalPoints.size()));
+            baselineHeap = evalPoints.get(0).metrics().heapUsedBytes();
+            if (evalPoints.size() < MIN_POINTS_FOR_GROWTH_VERDICT) {
+                return new DetectionResult(
+                        DetectionClassification.INCONCLUSIVE,
+                        0.0, wholeRun.slope(), wholeRun.rSquared(), finalHeap - baselineHeap, false,
+                        String.format(Locale.ROOT,
+                                "INCONCLUSIVE: The server released %.2f MB during iteration %d, too close to the end to judge "
+                                        + "the trend after it. Run the same command again.",
+                                released / (1024.0 * 1024.0), iteration)
+                );
+            }
+        }
+
         int n = evalPoints.size();
         double[] x = new double[n];
         double[] y = new double[n];
@@ -94,7 +149,6 @@ public class TrendAnalyzer {
         LinearRegression regression = LinearRegression.compute(x, y);
         double slope = regression.slope();
         double rSquared = regression.rSquared();
-        long finalHeap = (long) y[n - 1];
         long netDeltaBytes = finalHeap - baselineHeap;
 
         double slopeMb = slope / (1024.0 * 1024.0);
@@ -144,6 +198,18 @@ public class TrendAnalyzer {
             );
         }
 
+        if (slope > SLOW_GROWTH_BYTES && slope <= slopeThresholdBytes
+                && rSquared >= SLOW_GROWTH_MIN_R_SQUARED && netDeltaBytes > 0) {
+            return new DetectionResult(
+                    DetectionClassification.INCONCLUSIVE,
+                    0.50, slope, rSquared, netDeltaBytes, false,
+                    String.format(Locale.ROOT,
+                            "INCONCLUSIVE: Slow but steady growth (%+.2f MB/cycle, R² = %.2f). This is either warm-up or a small leak. "
+                                    + "Run again on the same server with a larger --batch: warm-up fades, a leak grows with the batch.",
+                            slopeMb, rSquared)
+            );
+        }
+
         // A shrinking end state only counts as stable when the per-cycle trend is not itself
         // steep growth: a large positive slope with a negative net delta is noise, not a pass.
         if (slope <= slopeThresholdBytes * 0.4 || (netDeltaBytes <= 0 && slope <= slopeThresholdBytes)) {
@@ -162,9 +228,105 @@ public class TrendAnalyzer {
                 DetectionClassification.INCONCLUSIVE,
                 0.50, slope, rSquared, netDeltaBytes, false,
                 String.format(Locale.ROOT,
-                        "INCONCLUSIVE: Heap variance observed (slope = %.2f MB/cycle, R² = %.2f, net delta = %.2f MB) without definitive linear trend.",
+                        "INCONCLUSIVE: Heap variance observed (slope = %.2f MB/cycle, R² = %.2f, net delta = %.2f MB) without definitive linear trend. "
+                                + "A server that just started still fills its caches: run the same command again, and if "
+                                + "it says the same, add --iterations=20.",
                         slopeMb, rSquared, netDeltaMb)
         );
+    }
+
+    /**
+     * Full verdict for a finished run. Heap samples taken without a confirmed full GC measure
+     * garbage as well as retained memory, so neither growth nor stability can be concluded from
+     * them; only the weak-reference census still counts as evidence.
+     */
+    public DetectionResult analyze(ExperimentSpec spec, List<Checkpoint> checkpoints, RunDiagnostics evidence,
+                                   boolean heapCollectedAtEveryCheckpoint) {
+        DetectionResult result = analyze(spec, checkpoints, evidence);
+        // The retention census is no help here either: garbage nobody collected still counts as alive.
+        if (heapCollectedAtEveryCheckpoint || result.classification() == DetectionClassification.CLEANUP_FAILED) {
+            return result;
+        }
+        return new DetectionResult(
+                DetectionClassification.INCONCLUSIVE,
+                0.0, result.slopeBytesPerCycle(), result.rSquared(), result.netDeltaBytes(), false,
+                String.format(Locale.ROOT,
+                        "INCONCLUSIVE: No full GC ran before the heap samples, so they include uncollected garbage "
+                                + "(raw slope = %+.2f MB/cycle). Run again with --explicit-gc=true.",
+                        result.slopeBytesPerCycle() / (1024.0 * 1024.0)));
+    }
+
+    /** Replaces the verdict of a run in which not one entity or block entity could be placed. */
+    public static DetectionResult nothingExercised(DetectionResult result) {
+        return new DetectionResult(
+                DetectionClassification.INCONCLUSIVE,
+                0.0, result.slopeBytesPerCycle(), result.rSquared(), result.netDeltaBytes(), false,
+                "INCONCLUSIVE: Not one operation of the workload succeeded, so nothing was tested. See the warnings.");
+    }
+
+    private static LinearRegression regressionOf(List<Checkpoint> points) {
+        double[] x = new double[points.size()];
+        double[] y = new double[points.size()];
+        for (int i = 0; i < points.size(); i++) {
+            x[i] = points.get(i).iteration();
+            y[i] = points.get(i).metrics().heapUsedBytes();
+        }
+        return LinearRegression.compute(x, y);
+    }
+
+    private boolean retentionGrew(ExperimentSpec spec, RunDiagnostics evidence) {
+        List<RetentionSnapshot> series = measuredRetention(spec, evidence);
+        if (series.size() < 3) {
+            return false;
+        }
+        // A leak adds up cycle after cycle. Vanilla holds a dead mob for a while too, as the target
+        // of another one for example, but that count drops again.
+        long dropped = 0L;
+        int grew = 0;
+        for (int i = 1; i < series.size(); i++) {
+            long change = survivors(series.get(i)) - survivors(series.get(i - 1));
+            if (change < 0L) dropped -= change;
+            if (change > 0L) grew++;
+        }
+        long last = survivors(series.get(series.size() - 1));
+        if (dropped * 10L > last || grew * 2 < series.size() - 1) {
+            return false;
+        }
+        LinearRegression regression = retentionRegression(spec, evidence);
+        return regression.slope() >= MIN_RETAINED_PER_CYCLE && regression.rSquared() >= RETENTION_MIN_R_SQUARED;
+    }
+
+    /**
+     * Census of the measured cycles. The series holds one snapshot for the baseline, one per cycle
+     * and a final repeat of the last cycle; the step from an empty baseline to a few objects that
+     * vanilla itself still holds (the last player who left, for example) is not growth.
+     */
+    private static List<RetentionSnapshot> measuredRetention(ExperimentSpec spec, RunDiagnostics evidence) {
+        if (evidence == null) {
+            return new ArrayList<>();
+        }
+        List<RetentionSnapshot> series = evidence.retentionSeries();
+        int warmup = spec == null ? 0 : spec.warmupIterations();
+        if (spec != null && series.size() == spec.iterations() + 2 && spec.iterations() - warmup >= 3) {
+            return series.subList(1 + warmup, series.size() - 1);
+        }
+        return series;
+    }
+
+    private static long survivors(RetentionSnapshot snapshot) {
+        return snapshot.entries().values().stream().mapToLong(RetentionClassEntry::liveCount).sum();
+    }
+
+    /** Trend of objects per cycle that should be gone but are still in memory. */
+    private static LinearRegression retentionRegression(ExperimentSpec spec, RunDiagnostics evidence) {
+        List<RetentionSnapshot> series = measuredRetention(spec, evidence);
+        double[] x = new double[series.size()];
+        double[] y = new double[series.size()];
+        for (int i = 0; i < series.size(); i++) {
+            x[i] = i;
+            y[i] = survivors(series.get(i));
+        }
+        return LinearRegression.compute(x, y);
     }
 
     /**
@@ -174,35 +336,42 @@ public class TrendAnalyzer {
      */
     public DetectionResult analyze(ExperimentSpec spec, List<Checkpoint> checkpoints, RunDiagnostics evidence) {
         DetectionResult heapResult = analyze(spec, checkpoints);
-        if (evidence == null || evidence.retentionSeries().size() < 3
-                || heapResult.classification() == DetectionClassification.CLEANUP_FAILED) {
+        if (heapResult.classification() == DetectionClassification.CLEANUP_FAILED || !retentionGrew(spec, evidence)) {
             return heapResult;
         }
 
+        LinearRegression retentionRegression = retentionRegression(spec, evidence);
+        String rationale = String.format(Locale.ROOT,
+                "SUSPICIOUS: %.1f objects per cycle stay in memory after they should be gone (R² = %.2f): %s. "
+                        + "Heap trend: %+.2f MB/cycle.",
+                retentionRegression.slope(), retentionRegression.rSquared(), describeSurvivors(evidence),
+                heapResult.slopeBytesPerCycle() / (1024.0 * 1024.0));
+        return new DetectionResult(
+                DetectionClassification.SUSPICIOUS,
+                Math.max(heapResult.confidence(), Math.min(0.99, retentionRegression.rSquared())),
+                heapResult.slopeBytesPerCycle(),
+                heapResult.rSquared(),
+                heapResult.netDeltaBytes(),
+                false,
+                rationale
+        );
+    }
+
+    /** The classes with the most survivors, as "312 of 320 Zombie, 8 of 8 Cow". */
+    private static String describeSurvivors(RunDiagnostics evidence) {
         List<RetentionSnapshot> series = evidence.retentionSeries();
-        double[] x = new double[series.size()];
-        double[] y = new double[series.size()];
-        for (int i = 0; i < series.size(); i++) {
-            x[i] = i;
-            y[i] = series.get(i).entries().values().stream()
-                    .mapToLong(RetentionClassEntry::liveCount).sum();
+        List<RetentionClassEntry> survivors = new ArrayList<>(series.get(series.size() - 1).entries().values());
+        survivors.removeIf(entry -> entry.liveCount() == 0L);
+        survivors.sort((a, b) -> Long.compare(b.liveCount(), a.liveCount()));
+        StringBuilder text = new StringBuilder();
+        for (RetentionClassEntry entry : survivors.subList(0, Math.min(MAX_LISTED_SURVIVORS, survivors.size()))) {
+            if (text.length() > 0) text.append(", ");
+            String name = entry.className();
+            text.append(entry.liveCount()).append(" of ").append(entry.observedCount()).append(' ')
+                    .append(name.substring(name.lastIndexOf('.') + 1));
         }
-        LinearRegression retentionRegression = LinearRegression.compute(x, y);
-        if (retentionRegression.slope() > 0.0 && retentionRegression.rSquared() >= minRSquared) {
-            String rationale = heapResult.rationale() + String.format(Locale.ROOT,
-                    " Weak-reference retention census also grew by %.2f live objects/checkpoint (R² = %.2f).",
-                    retentionRegression.slope(), retentionRegression.rSquared());
-            return new DetectionResult(
-                    DetectionClassification.SUSPICIOUS,
-                    Math.max(heapResult.confidence(), Math.min(0.99, retentionRegression.rSquared())),
-                    heapResult.slopeBytesPerCycle(),
-                    heapResult.rSquared(),
-                    heapResult.netDeltaBytes(),
-                    false,
-                    rationale
-            );
-        }
-        return heapResult;
+        int hidden = survivors.size() - MAX_LISTED_SURVIVORS;
+        return hidden > 0 ? text + " and " + hidden + " more classes" : text.toString();
     }
 
     private boolean detectPlateau(double[] x, double[] y, double threshold) {

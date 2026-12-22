@@ -3,8 +3,6 @@ package com.dwurdy.heaphammer.domain;
 import com.github.bsideup.jabel.Desugar;
 import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
 import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
-import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
-import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,7 +53,7 @@ public record ExperimentSpec(
 
         HeapHammerConfig config = ConfigManager.getActiveConfig();
         int maxRadius = config != null ? config.getMaxRadius() : 32;
-        int effectiveMaxRadius = (scenarioId == ScenarioId.ENTITIES) ? maxRadius * 4 : maxRadius;
+        int effectiveMaxRadius = ScenarioId.ENTITIES.equals(scenarioId) ? maxRadius * 4 : maxRadius;
         if (radius <= 0 || radius > effectiveMaxRadius) {
             String unit = ScenarioId.ENTITIES.equals(scenarioId) ? " blocks" : " chunks";
             throw new IllegalArgumentException("Radius " + radius + " exceeds configured safety ceiling (" + effectiveMaxRadius + unit + "). " +
@@ -102,6 +100,20 @@ public record ExperimentSpec(
         if (settleTicks < 0 || settleTicks > maxSettle) {
             throw new IllegalArgumentException("Settle ticks " + settleTicks + " exceeds configured ceiling (" + maxSettle + " ticks). " +
                     "To adjust, modify 'maxSettleTicks' in config/heaphammer.json and run '/hh config reload'.");
+        }
+        if (entityProfile == null) entityProfile = EntityWorkloadProfile.TRANSIENT;
+        if (loginsPerCycle <= 0) loginsPerCycle = Math.max(1, Math.min(batchSize, maxBatchSize));
+        if (loginsPerCycle > maxBatchSize) {
+            throw new IllegalArgumentException("loginsPerCycle must be between 1 and " + maxBatchSize);
+        }
+        if (durationSeconds < 0L || intervalSeconds < 0L) {
+            throw new IllegalArgumentException("durationSeconds and intervalSeconds must not be negative");
+        }
+        if (durationSeconds == 0L && intervalSeconds != 0L) {
+            throw new IllegalArgumentException("intervalSeconds requires durationSeconds");
+        }
+        if (durationSeconds > 0L && (intervalSeconds <= 0L || intervalSeconds > durationSeconds)) {
+            throw new IllegalArgumentException("intervalSeconds must be positive and no greater than durationSeconds");
         }
         if (coverage <= 0.0 || coverage > 1.0) coverage = 1.0;
         includeMods = (includeMods == null) ? Collections.emptyList() : Collections.unmodifiableList(Collections.unmodifiableList(new ArrayList<>(includeMods)));
@@ -182,7 +194,8 @@ public record ExperimentSpec(
         private int settleTicks = 40;
         private int maxOperationsPerTick = 10;
         private long maxMillisPerTick = 15;
-        private boolean explicitGc = false;
+        // On by default: without a full GC the heap samples are mostly garbage and prove nothing.
+        private boolean explicitGc = true;
         private double coverage = 1.0;
         private List<String> includeMods = new ArrayList<>();
         private List<String> excludeMods = new ArrayList<>();

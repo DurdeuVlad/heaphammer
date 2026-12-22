@@ -1,24 +1,24 @@
 package com.dwurdy.heaphammer.platform.forge;
 
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 1.12.2 Forge implementation of ChunkTicketManager using ForgeChunkManager via ForgeTicketBridge.
+ * 1.7.10 Forge implementation of ChunkTicketManager using ForgeChunkManager via ForgeTicketBridge.
  * Follows the Forge bridge specification in docs/FORGE_1_12_2_BRIDGE.md.
  */
 public class ForgeChunkTicketManager implements ChunkTicketManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-forge-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-forge-tickets");
 
     private final ForgeTicketBridge bridge;
     private final Map<String, Map<Long, Object>> activeTicketsByDimension = new ConcurrentHashMap<>();
 
     public ForgeChunkTicketManager(Object modInstance) {
-        this(new ReflectiveForgeTicketBridge(modInstance));
+        this(new DirectForgeTicketBridge(modInstance));
     }
 
     public ForgeChunkTicketManager(ForgeTicketBridge bridge) {

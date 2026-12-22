@@ -3,8 +3,8 @@ package com.dwurdy.heaphammer.platform.forge;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,11 +12,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Platform adapter implementing Minecraft 1.12.2 Forge integration.
+ * Platform adapter implementing Minecraft 1.7.10 Forge integration.
  * Adheres strictly to docs/FORGE_1_12_2_BRIDGE.md.
  */
 public class ForgePlatformAdapter implements PlatformAdapter {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-forge");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-forge");
 
     private final ForgeChunkTicketManager ticketManager;
     private final List<Consumer<Long>> tickListeners = new CopyOnWriteArrayList<>();
@@ -43,9 +43,9 @@ public class ForgePlatformAdapter implements PlatformAdapter {
     public com.dwurdy.heaphammer.domain.PlatformCapabilities getCapabilities() {
         return com.dwurdy.heaphammer.domain.PlatformCapabilities.builder()
                 .unsupported(com.dwurdy.heaphammer.domain.PlatformCapability.PLAYER_LIFECYCLE,
-                        "Forge 1.12.2 adapter exposes no authenticated live player loopback")
+                        "Forge 1.7.10 adapter exposes no authenticated live player loopback")
                 .unsupported(com.dwurdy.heaphammer.domain.PlatformCapability.PERSISTENT_ENTITIES,
-                        "Forge 1.12.2 adapter has no 1.1 profile-aware live entity port")
+                        "Forge 1.7.10 adapter has no 1.1 profile-aware live entity port")
                 .unsupported(com.dwurdy.heaphammer.domain.PlatformCapability.UNTICKED_CHUNKS,
                         "No stable public unticked-chunk contract")
                 .unsupported(com.dwurdy.heaphammer.domain.PlatformCapability.HISTOGRAM,
@@ -60,16 +60,36 @@ public class ForgePlatformAdapter implements PlatformAdapter {
                 .build();
     }
 
+    /**
+     * Reads the build-time version filtered into heaphammer-version.properties
+     * so the legacy adapter cannot drift from the release artifact metadata.
+     */
+    static String heapHammerVersion() {
+        Properties props = new Properties();
+        try (java.io.InputStream in = ForgePlatformAdapter.class
+                .getResourceAsStream("/heaphammer-version.properties")) {
+            if (in != null) {
+                props.load(in);
+                String version = props.getProperty("mod_version");
+                if (version != null && !version.trim().isEmpty() && !version.contains("${")) {
+                    return version.trim();
+                }
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        return "dev";
+    }
+
     @Override
     public EnvironmentFingerprint captureFingerprint() {
-        String heapHammerVersion = "1.2.0";
-        String mcVersion = "1.12.2";
+        String heapHammerVersion = heapHammerVersion();
+        String mcVersion = "1.7.10";
         String loaderVersion = "forge-14.23.5.2860";
         String javaVersion = System.getProperty("java.version", "8");
         long worldSeed = 0L;
 
         Map<String, String> mods = new TreeMap<>();
-        mods.put("minecraft", "1.12.2");
+        mods.put("minecraft", "1.7.10");
         mods.put("forge", "14.23.5.2860");
         mods.put("heaphammer", heapHammerVersion);
 

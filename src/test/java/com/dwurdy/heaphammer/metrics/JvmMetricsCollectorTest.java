@@ -52,9 +52,10 @@ class JvmMetricsCollectorTest {
         int[] gcCalls = {0};
         JvmMetricsCollector jvmMetrics = new JvmMetricsCollector(() -> heap[0]) {
             @Override
-            public void requestFullGc() {
+            public boolean requestFullGc() {
                 gcCalls[0]++;
                 heap[0] = 100L;
+                return true;
             }
         };
         CheckpointService service = new CheckpointService(jvmMetrics,
@@ -67,5 +68,39 @@ class JvmMetricsCollectorTest {
         Checkpoint withGc = service.recordCheckpoint(CheckpointPhase.ITERATION_CLEANUP, 1, "minecraft:overworld", true);
         assertEquals(1, gcCalls[0]);
         assertEquals(100L, withGc.metrics().heapUsedBytes(), "sample must be taken after the GC");
+    }
+
+    @Test
+    @DisplayName("requestFullGc confirms a collection and the heap no longer holds garbage")
+    void testRequestFullGcCollects() {
+        JvmMetricsCollector collector = new JvmMetricsCollector();
+        java.lang.ref.WeakReference<byte[]> garbage = new java.lang.ref.WeakReference<>(new byte[1024 * 1024]);
+        long before = collector.getTotalGcCount();
+
+        assertTrue(collector.requestFullGc());
+
+        assertTrue(collector.getTotalGcCount() > before);
+        assertNull(garbage.get());
+    }
+
+    @Test
+    @DisplayName("a run is marked as uncollected when a checkpoint had no confirmed GC, until the next run")
+    void testUncollectedCheckpointIsRemembered() {
+        MockPlatformAdapter mockPlatform = new MockPlatformAdapter();
+        JvmMetricsCollector noGc = new JvmMetricsCollector(() -> 1L) {
+            @Override
+            public boolean requestFullGc() {
+                return false;
+            }
+        };
+        CheckpointService service = new CheckpointService(noGc,
+                new MinecraftMetricsCollector(mockPlatform), new CleanupValidator(mockPlatform));
+
+        assertTrue(service.isHeapCollectedAtEveryCheckpoint());
+        service.recordCheckpoint(CheckpointPhase.BASELINE, 0, "minecraft:overworld", true);
+        assertFalse(service.isHeapCollectedAtEveryCheckpoint());
+        assertEquals(1, service.awaitDiagnostics().join().warnings().size());
+        service.clear();
+        assertTrue(service.isHeapCollectedAtEveryCheckpoint());
     }
 }

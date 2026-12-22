@@ -17,4 +17,9 @@ public interface ScenarioExecutor {
     void tick();
 
     void stop(String reason);
+
+    /** What the workload placed, or null for workloads that do not track it. */
+    default WorkloadTally getTally() {
+        return null;
+    }
 }

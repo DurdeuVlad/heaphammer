@@ -2,7 +2,6 @@ package com.dwurdy.heaphammer.scenario.targeting;
 
 import java.util.ArrayList;
 
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;

@@ -44,13 +44,10 @@ sourceSets {
             srcDirs = ['src/main/java']
             // Exclude modern Fabric-specific classes on Forge 1.7.10 branch
             exclude 'com/dwurdy/heaphammer/platform/fabric/**'
-            exclude 'com/dwurdy/heaphammer/platform/forge/**'
             exclude 'com/dwurdy/heaphammer/HeapHammer.java'
-            exclude 'com/dwurdy/heaphammer/HeapHammerForge.java'
             exclude 'com/dwurdy/heaphammer/command/HeapHammerCommands.java'
             exclude 'com/dwurdy/heaphammer/command/CommandPermissions.java'
             exclude 'com/dwurdy/heaphammer/mixin/**'
-            exclude 'com/dwurdy/heaphammer/diagnostics/JfrTrigger.java'
         }
         resources {
             srcDirs = ['src/main/resources']
@@ -64,7 +61,6 @@ sourceSets {
         java {
             srcDirs = ['src/test/java']
             exclude 'com/dwurdy/heaphammer/ModMatrixVerificationTest.java'
-            exclude 'com/dwurdy/heaphammer/platform/forge/**'
             // CommandPermissions is excluded from main (references Mojmap-only
             // CommandSourceStack); its test cannot compile without it.
             exclude 'com/dwurdy/heaphammer/command/CommandPermissionsTest.java'
@@ -83,13 +79,9 @@ sourceSets {
 
 dependencies {
     implementation "com.google.code.gson:gson:2.11.0"
-    implementation "org.slf4j:slf4j-api:2.0.13"
-
-    // Jabel: compile Java 17 syntax to Java 8 bytecode
-    annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:0.4.2'
-    compileOnly('com.github.bsideup.jabel:jabel-javac-plugin:0.4.2') {
-        transitive = false
-    }
+    // Every Minecraft version from 1.7.10 on ships log4j; slf4j only since 1.17.
+    compileOnly "org.apache.logging.log4j:log4j-api:2.0-beta9"
+    testImplementation "org.apache.logging.log4j:log4j-api:2.0-beta9"
 
     // Jabel: compile Java 17 syntax to Java 8 bytecode
     annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:0.4.2'

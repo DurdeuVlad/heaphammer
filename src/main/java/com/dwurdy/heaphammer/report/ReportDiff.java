@@ -1,9 +1,8 @@
 package com.dwurdy.heaphammer.report;
 
-import java.util.ArrayList;
-
-
 import com.github.bsideup.jabel.Desugar;
+
+import java.util.ArrayList;
 
 import com.dwurdy.heaphammer.domain.DetectionClassification;
 import com.dwurdy.heaphammer.domain.ExperimentId;

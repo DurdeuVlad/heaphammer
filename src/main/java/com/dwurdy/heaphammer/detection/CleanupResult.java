@@ -1,8 +1,5 @@
 package com.dwurdy.heaphammer.detection;
 
-import java.util.HashSet;
-
-
 import com.github.bsideup.jabel.Desugar;
 
 import java.util.Collections;
@@ -29,7 +26,7 @@ public record CleanupResult(
     public CleanupResult {
         Objects.requireNonNull(status, "status must not be null");
         Objects.requireNonNull(details, "details must not be null");
-        holdoutChunkKeys = (holdoutChunkKeys == null) ? Collections.emptySet() : Collections.unmodifiableSet(Collections.unmodifiableSet(new HashSet<>(holdoutChunkKeys)));
+        holdoutChunkKeys = (holdoutChunkKeys == null) ? Collections.emptySet() : Collections.unmodifiableSet(new java.util.HashSet<>(holdoutChunkKeys));
     }
 
     public boolean isClean() {

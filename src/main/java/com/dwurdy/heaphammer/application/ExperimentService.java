@@ -12,8 +12,8 @@ import com.dwurdy.heaphammer.scenario.chunks.ChunkScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.entities.EntityScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.players.PlayerScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.soak.SoakScenarioExecutor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -25,7 +25,7 @@ import java.util.function.Function;
  * Orchestrator service managing experiment execution across server ticks.
  */
 public class ExperimentService {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-service");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-service");
 
     private final PlatformAdapter platform;
     private final SafetyCircuitBreaker circuitBreaker;
@@ -98,13 +98,14 @@ public class ExperimentService {
             com.dwurdy.heaphammer.platform.PlayerLifecyclePort playerPort = platform.getPlayerLifecyclePort()
                     .orElseThrow(() -> new IllegalStateException(
                             "Player lifecycle scenario is unsupported by this platform: "
-                                    + platform.getCapabilities().status(PlatformCapability.PLAYER_LIFECYCLE).reason()));
+                                    + platform.getCapabilities().status(com.dwurdy.heaphammer.domain.PlatformCapability.PLAYER_LIFECYCLE).reason()));
             executor = new PlayerScenarioExecutor(
                     plan,
                     playerPort,
                     checkpoint,
                     completion,
-                    recoveryJournal
+                    recoveryJournal,
+                    platform::getTotalLoadedChunkCount
             );
         } else if (plan.spec().scenarioId().equals(ScenarioId.ENTITIES)
                 && plan.spec().entityProfile() != EntityWorkloadProfile.TRANSIENT) {
@@ -124,43 +125,19 @@ public class ExperimentService {
                     recoveryJournal
             );
         } else {
-            Optional<com.dwurdy.heaphammer.adapter.WorkloadAdapter> customAdapter =
-                    com.dwurdy.heaphammer.adapter.WorkloadAdapterRegistry.getInstance()
-                            .findAdapterForScenario(plan.spec().scenarioId().value());
+        Optional<com.dwurdy.heaphammer.adapter.WorkloadAdapter> customAdapter =
+                com.dwurdy.heaphammer.adapter.WorkloadAdapterRegistry.getInstance()
+                        .findAdapterForScenario(plan.spec().scenarioId().value());
 
-            if (customAdapter.isPresent()) {
-                Optional<ScenarioExecutor> customExecutor = customAdapter.get().createExecutor(
-                        plan,
-                        platform,
-                        checkpoint,
-                        completion
-                );
-                if (customExecutor.isPresent()) {
-                    executor = customExecutor.get();
-                } else if (plan.spec().scenarioId() == ScenarioId.ENTITIES) {
-                    executor = new EntityScenarioExecutor(
-                            plan,
-                            platform,
-                            checkpoint,
-                            completion,
-                            recoveryJournal
-                    );
-                } else if (plan.spec().scenarioId() == ScenarioId.BLOCK_ENTITIES) {
-                    executor = new BlockEntityScenarioExecutor(
-                            plan,
-                            platform,
-                            checkpoint,
-                            completion,
-                            recoveryJournal
-                    );
-                } else {
-                    executor = new ChunkScenarioExecutor(
-                            plan,
-                            platform.getChunkTicketManager(),
-                            checkpoint,
-                            completion
-                    );
-                }
+        if (customAdapter.isPresent()) {
+            Optional<ScenarioExecutor> customExecutor = customAdapter.get().createExecutor(
+                    plan,
+                    platform,
+                    checkpoint,
+                    completion
+            );
+            if (customExecutor.isPresent()) {
+                executor = customExecutor.get();
             } else if (plan.spec().scenarioId() == ScenarioId.ENTITIES) {
                 executor = new EntityScenarioExecutor(
                         plan,
@@ -182,9 +159,35 @@ public class ExperimentService {
                         plan,
                         platform.getChunkTicketManager(),
                         checkpoint,
-                        completion
+                        completion,
+                        platform
                 );
             }
+        } else if (plan.spec().scenarioId() == ScenarioId.ENTITIES) {
+            executor = new EntityScenarioExecutor(
+                    plan,
+                    platform,
+                    checkpoint,
+                    completion,
+                    recoveryJournal
+            );
+        } else if (plan.spec().scenarioId() == ScenarioId.BLOCK_ENTITIES) {
+            executor = new BlockEntityScenarioExecutor(
+                    plan,
+                    platform,
+                    checkpoint,
+                    completion,
+                    recoveryJournal
+            );
+        } else {
+            executor = new ChunkScenarioExecutor(
+                    plan,
+                    platform.getChunkTicketManager(),
+                    checkpoint,
+                    completion,
+                    platform
+            );
+        }
         }
         return executor;
     }
@@ -207,6 +210,10 @@ public class ExperimentService {
         return Optional.ofNullable(activeExecutor);
     }
 
+    public PlatformAdapter getPlatform() {
+        return platform;
+    }
+
     public CrashRecoveryJournal getRecoveryJournal() {
         return recoveryJournal;
     }
@@ -226,8 +233,9 @@ public class ExperimentService {
             }
 
             try {
+                platform.keepDimensionTicking(executor.getPlan().spec().dimension());
                 executor.tick();
-            } catch (Exception e) {
+            } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 LOGGER.error("Uncaught exception during experiment tick execution", e);
                 executor.stop("Internal execution error: " + e.getMessage());
             }

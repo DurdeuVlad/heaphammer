@@ -1,9 +1,8 @@
 package com.dwurdy.heaphammer.scenario.targeting;
 
-import java.util.ArrayList;
-
-
 import com.github.bsideup.jabel.Desugar;
+
+import java.util.ArrayList;
 
 import java.util.Collections;
 import java.util.List;
