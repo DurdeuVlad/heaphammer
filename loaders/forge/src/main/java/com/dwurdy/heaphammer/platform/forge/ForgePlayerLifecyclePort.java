@@ -7,6 +7,8 @@ import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.PlayerViewArea;
 import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
@@ -208,7 +210,13 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
     /** In-memory connection: packets queue in the channel instead of going over a socket. */
     private static final class Transport {
         private final Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        private final EmbeddedChannel channel = new EmbeddedChannel(connection);
+        private final EmbeddedChannel channel = new EmbeddedChannel(new ChannelInitializer<Channel>() {
+            @Override
+            protected void initChannel(Channel created) {
+                // Forge and other mods add their own handlers next to this one and look it up by name.
+                created.pipeline().addLast("packet_handler", connection);
+            }
+        });
 
         private Transport() {
             // Forge notes on the channel during the handshake whether the client has Forge, and the
