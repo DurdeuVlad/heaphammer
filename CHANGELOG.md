@@ -24,6 +24,8 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - **Mobs and block entities stood still in console runs** without players online: Minecraft stops ticking a dimension 15 seconds after the last player leaves it. A run now keeps its dimension ticking.
 - **Test mobs stayed in the world after a server crash in the middle of a run**, and `/hh cleanup` failed with "An unexpected error occurred" whenever it found leftover mobs. Leftovers are now removed as soon as their chunk loads.
 - A run whose every operation was refused, or a mistyped `--include-mod`, no longer gets a PASS. Malformed `--center` values are rejected.
+- **Chunk tests measured while released chunks were still queued for unloading**, which looked like growth on a busy or freshly started server. A cycle is now measured once the chunks are gone.
+- Test blocks under trees were refused because leaves were in the way.
 - Bosses from other mods are left out of the mob pool through the common boss tags.
 - Starting a second run no longer disturbs the one in progress.
 
