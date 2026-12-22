@@ -118,4 +118,29 @@ class SafetyCircuitBreakerTest {
 
         assertFalse(breaker.evaluate().tripped());
     }
+
+    @Test
+    @DisplayName("Circuit breaker trips when a collection barely helps, instead of collecting again every tick")
+    void testCollectionThatBarelyHelpsTrips() {
+        long mb = 1024L * 1024L;
+        long[] available = {20 * mb};
+        SafetyCircuitBreaker breaker = new SafetyCircuitBreaker(new SafetyCircuitBreaker.MemoryProvider() {
+            @Override
+            public long getAvailableMemoryBytes() {
+                return available[0];
+            }
+
+            @Override
+            public long getMaxMemoryBytes() {
+                return 2048 * mb;
+            }
+
+            @Override
+            public void collectGarbage() {
+                available[0] = 70 * mb;
+            }
+        });
+
+        assertTrue(breaker.evaluate().tripped());
+    }
 }

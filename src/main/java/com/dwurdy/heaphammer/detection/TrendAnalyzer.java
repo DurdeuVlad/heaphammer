@@ -241,9 +241,8 @@ public class TrendAnalyzer {
     public DetectionResult analyze(ExperimentSpec spec, List<Checkpoint> checkpoints, RunDiagnostics evidence,
                                    boolean heapCollectedAtEveryCheckpoint) {
         DetectionResult result = analyze(spec, checkpoints, evidence);
-        if (heapCollectedAtEveryCheckpoint
-                || result.classification() == DetectionClassification.CLEANUP_FAILED
-                || retentionGrew(spec, evidence)) {
+        // The retention census is no help here either: garbage nobody collected still counts as alive.
+        if (heapCollectedAtEveryCheckpoint || result.classification() == DetectionClassification.CLEANUP_FAILED) {
             return result;
         }
         return new DetectionResult(

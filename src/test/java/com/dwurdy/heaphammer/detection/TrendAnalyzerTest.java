@@ -177,7 +177,18 @@ class TrendAnalyzerTest {
     }
 
     /** Verdict for a flat heap and these survivors: baseline, 2 warm-up cycles, 6 measured ones, final. */
+    @Test
+    @DisplayName("Survivors counted without a collection are only garbage that nobody removed yet")
+    void testRetentionWithoutCollectionIsInconclusive() {
+        assertEquals(DetectionClassification.INCONCLUSIVE,
+                verdictFor(false, 0, 40, 80, 120, 160, 200, 240, 280, 320, 320));
+    }
+
     private DetectionClassification verdictFor(long... survivors) {
+        return verdictFor(true, survivors);
+    }
+
+    private DetectionClassification verdictFor(boolean heapCollected, long... survivors) {
         ExperimentSpec spec = ExperimentSpec.builder().iterations(8).warmupIterations(2).build();
         long heap = 100L * 1024 * 1024;
         List<Checkpoint> checkpoints = new ArrayList<>();
@@ -191,7 +202,7 @@ class TrendAnalyzerTest {
         }
         RunDiagnostics evidence = new RunDiagnostics(null, null, null, series.get(0), series.get(series.size() - 1),
                 series, null, null, null, null, List.of());
-        return new TrendAnalyzer().analyze(spec, checkpoints, evidence).classification();
+        return new TrendAnalyzer().analyze(spec, checkpoints, evidence, heapCollected).classification();
     }
 
     private RetentionSnapshot retention(long live) {
