@@ -1,5 +1,6 @@
 package com.dwurdy.heaphammer.domain;
 
+import com.github.bsideup.jabel.Desugar;
 import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
 import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 
@@ -11,6 +12,7 @@ import java.util.Objects;
 /**
  * Immutable specification defining an experiment run or plan.
  */
+@Desugar
 public record ExperimentSpec(
         ScenarioId scenarioId,
         long seed,
@@ -114,11 +116,8 @@ public record ExperimentSpec(
             throw new IllegalArgumentException("intervalSeconds must be positive and no greater than durationSeconds");
         }
         if (coverage <= 0.0 || coverage > 1.0) coverage = 1.0;
-        includeMods = (includeMods == null) ? List.of() : Collections.unmodifiableList(List.copyOf(includeMods));
-        excludeMods = (excludeMods == null) ? List.of() : Collections.unmodifiableList(List.copyOf(excludeMods));
-        playerActions = (playerActions == null) ? List.of(PlayerAction.JOIN, PlayerAction.QUIT) : Collections.unmodifiableList(List.copyOf(playerActions));
-        diagnosticCollectors = (diagnosticCollectors == null) ? List.of() : Collections.unmodifiableList(List.copyOf(diagnosticCollectors));
-        trackedClasses = (trackedClasses == null) ? List.of() : Collections.unmodifiableList(List.copyOf(trackedClasses));
+        includeMods = (includeMods == null) ? Collections.emptyList() : Collections.unmodifiableList(Collections.unmodifiableList(new ArrayList<>(includeMods)));
+        excludeMods = (excludeMods == null) ? Collections.emptyList() : Collections.unmodifiableList(Collections.unmodifiableList(new ArrayList<>(excludeMods)));
     }
 
     public ExperimentSpec(
@@ -140,9 +139,10 @@ public record ExperimentSpec(
     ) {
         this(scenarioId, seed, dimension, centerX, centerZ, radius, iterations, batchSize,
                 strategy, warmupIterations, holdTicks, settleTicks, maxOperationsPerTick,
-                maxMillisPerTick, explicitGc, 1.0, List.of(), List.of(),
-                EntityWorkloadProfile.TRANSIENT, batchSize, List.of(PlayerAction.JOIN, PlayerAction.QUIT),
-                false, 0L, 0L, List.of(), List.of());
+                maxMillisPerTick, explicitGc, 1.0, Collections.emptyList(), Collections.emptyList(),
+                EntityWorkloadProfile.TRANSIENT, batchSize,
+                com.dwurdy.heaphammer.infrastructure.LegacyCollections.list(PlayerAction.JOIN, PlayerAction.QUIT),
+                false, 0L, 0L, Collections.emptyList(), Collections.emptyList());
     }
 
     public static Builder builder() {
@@ -201,7 +201,7 @@ public record ExperimentSpec(
         private List<String> excludeMods = new ArrayList<>();
         private EntityWorkloadProfile entityProfile = EntityWorkloadProfile.TRANSIENT;
         private int loginsPerCycle = 1;
-        private List<PlayerAction> playerActions = new ArrayList<>(List.of(PlayerAction.JOIN, PlayerAction.QUIT));
+        private List<PlayerAction> playerActions = new ArrayList<>(com.dwurdy.heaphammer.infrastructure.LegacyCollections.list(PlayerAction.JOIN, PlayerAction.QUIT));
         private boolean playerCohort = false;
         private long durationSeconds = 0L;
         private long intervalSeconds = 0L;

@@ -1,12 +1,13 @@
 package com.dwurdy.heaphammer.diagnostics;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import javax.management.MBeanServer;
 import javax.management.ObjectName;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -16,7 +17,7 @@ import java.util.regex.Pattern;
  * Collects and parses JVM class histograms via the platform DiagnosticCommand MBean (Section 15.6).
  */
 public class ClassHistogramCollector {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ClassHistogramCollector.class);
+    private static final Logger LOGGER = LogManager.getLogger(ClassHistogramCollector.class);
 
     private static final Pattern ENTRY_PATTERN = Pattern.compile("^\\s*(\\d+):\\s+(\\d+)\\s+(\\d+)\\s+(\\S+)");
     private static final Pattern TOTAL_PATTERN = Pattern.compile("^Total\\s+(\\d+)\\s+(\\d+)");
@@ -88,8 +89,8 @@ public class ClassHistogramCollector {
      * @return parsed ClassHistogram
      */
     public static ClassHistogram parse(String rawText, int limit) {
-        if (rawText == null || rawText.isBlank()) {
-            return new ClassHistogram(System.currentTimeMillis(), 0L, 0L, List.of());
+        if (rawText == null || rawText.trim().isEmpty()) {
+            return new ClassHistogram(System.currentTimeMillis(), 0L, 0L, Collections.emptyList());
         }
 
         List<ClassHistogramEntry> entries = new ArrayList<>();

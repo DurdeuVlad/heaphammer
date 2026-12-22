@@ -228,7 +228,9 @@ public class TrendAnalyzer {
                 DetectionClassification.INCONCLUSIVE,
                 0.50, slope, rSquared, netDeltaBytes, false,
                 String.format(Locale.ROOT,
-                        "INCONCLUSIVE: Heap variance observed (slope = %.2f MB/cycle, R² = %.2f, net delta = %.2f MB) without definitive linear trend.",
+                        "INCONCLUSIVE: Heap variance observed (slope = %.2f MB/cycle, R² = %.2f, net delta = %.2f MB) without definitive linear trend. "
+                                + "A server that just started still fills its caches: run the same command again, and if "
+                                + "it says the same, add --iterations=20.",
                         slopeMb, rSquared, netDeltaMb)
         );
     }

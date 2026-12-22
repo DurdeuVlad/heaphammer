@@ -7,8 +7,8 @@ import net.minecraft.util.registry.Registry;
 import net.minecraft.world.World;
 import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.common.world.ForgeChunkManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * ForgeChunkManager calls. Holds no live chunk or level references between calls.
  */
 public class DirectForgeTicketBridge implements ForgeTicketBridge {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-forge-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-forge-tickets");
 
     private static final UUID HEAPHAMMER_OWNER =
             UUID.fromString("7f2c3a5e-9b1d-4e8a-b6f3-0d2c1a4e5b7f");

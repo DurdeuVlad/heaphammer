@@ -63,13 +63,13 @@ public class ReportService {
     }
 
     public List<String> listReportIds() throws IOException {
-        if (!Files.exists(reportsDir)) return List.of();
+        if (!Files.exists(reportsDir)) return Collections.emptyList();
         try (Stream<Path> stream = Files.list(reportsDir)) {
             return stream
                     .filter(p -> p.toString().endsWith(".json"))
                     .map(p -> p.getFileName().toString().replace(".json", ""))
                     .sorted(Comparator.reverseOrder())
-                    .toList();
+                    .collect(java.util.stream.Collectors.toList());
         }
     }
 
@@ -115,7 +115,7 @@ public class ReportService {
         sb.append("=== HeapHammer Report: ").append(report.runId().value()).append(" ===\n");
         sb.append("Status: ").append(report.status()).append(" | Verdict: ").append(report.detection().classification()).append("\n");
         sb.append("Duration: ").append(report.durationMs() / 1000).append("s | Checkpoints: ").append(report.checkpoints().size()).append("\n");
-        sb.append("Slope: ").append(String.format(Locale.ROOT, "%.2f MB/cycle (R² = %.2f)", report.detection().slopeMbPerCycle(), report.detection().rSquared())).append("\n");
+        sb.append("Slope: ").append(String.format(Locale.ROOT, "%.2f MB/cycle (R\u00b2 = %.2f)", report.detection().slopeMbPerCycle(), report.detection().rSquared())).append("\n");
         sb.append("Net Delta: ").append(String.format(Locale.ROOT, "%.2f MB", report.detection().netDeltaMb())).append("\n");
         if (report.evidence().histogramDiff() != null) {
             sb.append("Histogram Growth: ").append(String.format(Locale.ROOT, "%+.2f MB\n",
@@ -139,5 +139,18 @@ public class ReportService {
         }
         sb.append("Canonical Replay: ").append(report.canonicalCommand()).append("\n");
         return sb.toString();
+    }
+
+    /** The result of a run in a few lines, for the people who are waiting for it. */
+    public static List<String> formatVerdict(ExperimentReport report) {
+        List<String> lines = new ArrayList<>();
+        lines.add("[HeapHammer] " + report.spec().scenarioId().value() + " test "
+                + report.status().toLowerCase(Locale.ROOT) + " after " + report.durationMs() / 1000 + "s. "
+                + report.detection().rationale());
+        for (String warning : report.warnings()) {
+            lines.add("Warning: " + warning);
+        }
+        lines.add("Details: /hh report show last");
+        return lines;
     }
 }

@@ -9,8 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Comparator;
 import java.util.Objects;
@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * {@link TicketType}. Holds no live chunk or level references between calls.
  */
 public class DirectNeoForgeTicketBridge implements NeoForgeTicketBridge {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-neoforge-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-neoforge-tickets");
 
     public static final TicketType<ChunkPos> HEAPHAMMER_TICKET = TicketType.create(
             "heaphammer",

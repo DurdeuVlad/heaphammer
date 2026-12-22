@@ -10,6 +10,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.command.arguments.EntityAnchorArgument;
 import net.minecraft.util.math.BlockPos;
@@ -26,8 +27,9 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.server.management.PlayerInteractionManager;
 import net.minecraft.server.management.PlayerList;
 import net.minecraft.util.math.vector.Vector3d;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraftforge.fml.network.FMLNetworkConstants;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,7 +47,7 @@ import java.util.function.Supplier;
  * "ServerPlayer" or "getPlayerList" by name only ever worked in the development environment.
  */
 public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 
@@ -231,6 +233,12 @@ public final class ForgePlayerLifecyclePort implements PlayerLifecyclePort {
                 created.pipeline().addLast("packet_handler", connection);
             }
         });
+
+        private Transport() {
+            // Forge notes on the channel during the handshake whether the client has Forge, and the
+            // login fails without that note. A test player is a client without mods.
+            channel.attr(AttributeKey.<String>valueOf("fml:netversion")).set(FMLNetworkConstants.NOVERSION);
+        }
 
         private void drain() {
             for (int i = 0; i < MAX_OUTBOUND_DRAIN_PER_CALL; i++) {

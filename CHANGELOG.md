@@ -22,15 +22,19 @@ Runs with the default flags can now be trusted, on a clean server and beside a l
 - **Leaks that were reported as PASS.** Chunk tests ran next to the world spawn or the player, where chunks never unload, and released their tickets before the chunks had finished loading. The mob test used 9 mobs per cycle, too few to notice a mod that keeps all of them.
 - **Clean servers reported as SUSPICIOUS.** Garbage was measured when the JVM ignores collection requests (`-XX:+DisableExplicitGC`, part of Aikar's flags), and memory that the server frees late was read as growth.
 - **Login test on NeoForge failed beside KubeJS and other mods that send data at login**, and each refused login left about 3 MB behind without a word. Logins now work, refused ones are cleaned up and reported with their reason.
+- **The login test disconnected every real player who was online.** Test players had names of 20 characters where Minecraft allows 16, so the player list could not be sent.
 - **Login test kept every respawned test player online and in memory.**
 - **Fabric: the login test and persistent mob profile did nothing in the released jar**, because they looked up Minecraft methods by names that only exist in development.
 - **Mobs and block entities stood still in console runs** without players online: Minecraft stops ticking a dimension 15 seconds after the last player leaves it. A run now keeps its dimension ticking.
 - **Test mobs stayed in the world after a server crash in the middle of a run**, and `/hh cleanup` failed with "An unexpected error occurred" whenever it found leftover mobs. Leftovers are now removed as soon as their chunk loads.
 - A run whose every operation was refused, or a mistyped `--include-mod`, no longer gets a PASS. Malformed `--center` values are rejected.
+- **Chunk and login tests measured while released chunks were still queued for unloading**, which looked like growth on a busy or freshly started server. A cycle is now measured once the chunks are gone.
+- Test blocks under trees were refused because leaves were in the way.
 - Bosses from other mods are left out of the mob pool through the common boss tags.
 - Starting a second run no longer disturbs the one in progress.
 
 ### Added
+- **The verdict comes to you.** When a run ends, its result and warnings appear in the console and in the chat of every operator. Until now only a file name was logged.
 - **Verdicts name what leaks.** Every run counts the chunks, mobs, block entities and players that should be gone, and the verdict lists the ones that pile up (`320 of 320 Zombie`).
 - `--dimension=<id>` for every workload.
 - Warnings in the report for refused operations and for chunks that could not unload.

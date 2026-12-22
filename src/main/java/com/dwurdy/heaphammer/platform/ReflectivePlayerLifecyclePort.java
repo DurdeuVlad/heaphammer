@@ -2,8 +2,8 @@ package com.dwurdy.heaphammer.platform;
 
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.PlayerAction;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * respawn, and disconnect path when the running version exposes it.
  */
 public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-players");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final String[] PLAYER_CLASS_NAMES = {
             "net.minecraft.server.level.ServerPlayer",
@@ -46,6 +46,7 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
     private final Supplier<?> serverSupplier;
     private volatile RetentionTracker retentionTracker;
     private String lastJoinFailure;
+    private String loggedJoinFailure;
 
     public ReflectivePlayerLifecyclePort(Supplier<?> serverSupplier) {
         this.serverSupplier = serverSupplier;
@@ -85,7 +86,10 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
         // fallback for runtimes that do not report the invocation cleanly.
         if (!placed.found && !isPlayerTracked(playerList, player, playerId)) {
             discardUnplacedPlayer(playerList, player, playerId);
-            return joinFailed(placed.failure != null ? String.valueOf(placed.failure) : "the login did not complete");
+            return placed.failure != null ? joinFailed(placed.failure) : joinFailed("the login did not complete");
+        }
+        if (placed.failure != null) {
+            LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", placed.failure);
         }
 
         // placeNewPlayer relocates fresh players to the world spawn point,
@@ -106,6 +110,16 @@ public final class ReflectivePlayerLifecyclePort implements PlayerLifecyclePort 
     @Override
     public String lastJoinFailure() {
         return lastJoinFailure;
+    }
+
+    /** Every login of a run fails the same way, so the log names the guilty mod once and not hundreds of times. */
+    private UUID joinFailed(Throwable error) {
+        String reason = String.valueOf(error);
+        if (!reason.equals(loggedJoinFailure)) {
+            loggedJoinFailure = reason;
+            LOGGER.warn("A test login was refused. The mod that caused it is in this stack trace:", error);
+        }
+        return joinFailed(reason);
     }
 
     private UUID joinFailed(String reason) {

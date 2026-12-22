@@ -7,8 +7,8 @@ import com.dwurdy.heaphammer.domain.PlayerAction;
 import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
 import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 
@@ -17,7 +17,7 @@ import java.util.*;
  */
 public class FlagParser {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-flags");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-flags");
 
     public static Map<String, String> parseRawFlags(String[] args, int startIndex) {
         Map<String, String> flags = new HashMap<>();
@@ -74,7 +74,7 @@ public class FlagParser {
         }
         // Counting objects that should be gone finds leaks far too small to show in the heap.
         if (!flags.containsKey("diagnostics")) {
-            builder.diagnosticCollectors(List.of(DiagnosticCollector.RETENTION, DiagnosticCollector.HISTOGRAM));
+            builder.diagnosticCollectors(com.dwurdy.heaphammer.infrastructure.LegacyCollections.list(DiagnosticCollector.RETENTION, DiagnosticCollector.HISTOGRAM));
         }
         // A caller who picks one of the two is counting cycles, so leave both to them.
         if (flags.containsKey("iterations") || flags.containsKey("warmup")) {
@@ -194,12 +194,12 @@ public class FlagParser {
         }
         if (flags.containsKey("include-mod") || flags.containsKey("include")) {
             String val = flags.getOrDefault("include-mod", flags.get("include"));
-            List<String> list = Arrays.stream(val.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+            List<String> list = Arrays.stream(val.split(",")).map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toList());
             builder.includeMods(list);
         }
         if (flags.containsKey("exclude-mod") || flags.containsKey("exclude")) {
             String val = flags.getOrDefault("exclude-mod", flags.get("exclude"));
-            List<String> list = Arrays.stream(val.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+            List<String> list = Arrays.stream(val.split(",")).map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toList());
             builder.excludeMods(list);
         }
 

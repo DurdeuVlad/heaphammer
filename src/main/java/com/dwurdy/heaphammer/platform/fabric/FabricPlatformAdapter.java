@@ -309,7 +309,8 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         // getChunk loads the chunk if needed; Level#getHeight would return the bottom of the
         // world for an unloaded chunk.
         ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
-        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+        // Leaves count: below a tree the test block would have to replace them, which it refuses.
+        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
     }
 
     @Override

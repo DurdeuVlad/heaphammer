@@ -12,21 +12,21 @@ import java.util.*;
  */
 public class EntityScenarioPlanner {
 
-    private static final List<String> DEFAULT_FALLBACK_TYPES = List.of(
+    private static final List<String> DEFAULT_FALLBACK_TYPES = Collections.unmodifiableList(Arrays.asList(
             "minecraft:pig",
             "minecraft:cow",
             "minecraft:sheep",
             "minecraft:chicken",
             "minecraft:zombie",
             "minecraft:skeleton"
-    );
+    ));
 
     /**
      * Entity types never spawned by the churn workload even when the platform offers them:
      * boss mobs that rewrite the world or broadcast boss bars to every player (the 1.2.1
      * capture run spawned an ender dragon and saw a clean run turn SUSPICIOUS).
      */
-    static final Set<String> EXCLUDED_TYPES = Set.of(
+    static final Set<String> EXCLUDED_TYPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "minecraft:ender_dragon",
             "minecraft:wither",
             // Slimes and magma cubes split into new, untracked entities when they die during a
@@ -35,7 +35,7 @@ public class EntityScenarioPlanner {
             "minecraft:magma_cube",
             // Tadpoles dry out on land and turn into frogs: both leave untracked entities.
             "minecraft:tadpole"
-    );
+    )));
 
     public ExperimentPlan plan(ExperimentSpec spec, List<String> availableEntityTypes) {
         return plan(ExperimentId.generate(), spec, availableEntityTypes);
