@@ -68,7 +68,7 @@ public final class AntagonistOptimizerMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("antagoptimizer")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             context.getSource().sendSuccess(() -> Component.literal(String.format(
                                     "[TestMod-AntagOptimizer] active=%s, victim=%s, interval=%d, clears=%d",

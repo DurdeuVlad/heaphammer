@@ -45,7 +45,7 @@ It loads batches of chunks, spawns test entities, and exercises machine blocks u
 3. Done.
 
 > [!NOTE]
-> **100% Server-Side Only**: Your players do **not** need to install HeapHammer. It runs purely on the server. Supported versions: 1.21.1, 1.20.1, 1.18.2, 1.16.5, and 1.12.2.
+> **100% Server-Side Only**: Your players do **not** need to install HeapHammer. It runs purely on the server. Supported versions: 26.3, 26.1.2, 1.21.1, 1.20.1, 1.18.2, 1.16.5, 1.12.2 and 1.7.10.
 
 ---
 

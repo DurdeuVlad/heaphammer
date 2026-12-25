@@ -37,6 +37,8 @@ class NeoForgeJarPackagingTest {
                     "NeoForge mod metadata must be present in the production jar");
             assertNotNull(jar.getJarEntry("com/dwurdy/heaphammer/HeapHammerNeoForge.class"),
                     "NeoForge @Mod entrypoint must be present in the production jar");
+            assertNotNull(jar.getJarEntry("heaphammer.common.mixins.json"),
+                    "NeoForge jar must contain the mixin config named in neoforge.mods.toml");
             assertNull(jar.getJarEntry("fabric.mod.json"),
                     "Fabric metadata must never leak into the NeoForge jar");
             assertNull(jar.getJarEntry("com/dwurdy/heaphammer/HeapHammer.class"),

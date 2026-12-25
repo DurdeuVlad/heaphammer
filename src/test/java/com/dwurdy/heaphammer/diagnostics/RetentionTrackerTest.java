@@ -64,4 +64,21 @@ class RetentionTrackerTest {
         tracker.observe("example.Chunk", chunk);
         assertEquals(1, tracker.trackedReferenceCount());
     }
+
+    @Test
+    @DisplayName("an object counts as held once it outlives a second snapshot")
+    void heldObjectsOutliveTwoSnapshots() {
+        RetentionTracker tracker = new RetentionTracker();
+        Object first = new Object();
+        tracker.observe("example.Player", first);
+        assertEquals(0, tracker.snapshot().entries().get("example.Player").heldCount());
+
+        Object second = new Object();
+        tracker.observe("example.Player", second);
+        RetentionClassEntry entry = tracker.snapshot().entries().get("example.Player");
+
+        assertEquals(2, entry.liveCount());
+        assertEquals(1, entry.heldCount());
+        assertNotSame(first, second);
+    }
 }

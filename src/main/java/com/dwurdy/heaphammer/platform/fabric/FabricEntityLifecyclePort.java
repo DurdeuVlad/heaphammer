@@ -6,10 +6,11 @@ import com.dwurdy.heaphammer.platform.EntityLifecyclePort;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
@@ -19,8 +20,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Profile-aware live entity operations on Fabric. Calls Minecraft directly because names looked up
- * by reflection do not exist in a released Fabric jar (see {@link FabricPlayerLifecyclePort}).
+ * Profile-aware live entity operations on Fabric. Calls Minecraft directly, so the
+ * compiler checks every name.
  */
 public final class FabricEntityLifecyclePort implements EntityLifecyclePort {
     private final Supplier<MinecraftServer> serverSupplier;
@@ -37,14 +38,14 @@ public final class FabricEntityLifecyclePort implements EntityLifecyclePort {
     @Override
     public UUID spawn(String dimension, String entityTypeId, double x, double y, double z, EntityWorkloadProfile profile) {
         ServerLevel level = level(dimension);
-        ResourceLocation id = ResourceLocation.tryParse(entityTypeId);
+        Identifier id = Identifier.tryParse(entityTypeId);
         if (level == null || id == null) return null;
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
-        if (type == null || type == EntityType.PLAYER || !type.canSummon()) return null;
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
+        if (type == null || !type.canSummon()) return null;
 
-        Entity entity = type.create(level);
+        Entity entity = type.create(level, EntitySpawnReason.COMMAND);
         if (entity == null) return null;
-        entity.moveTo(x, y, z, 0.0F, 0.0F);
+        entity.snapTo(x, y, z, 0.0F, 0.0F);
         if (entity instanceof Mob) {
             Mob mob = (Mob) entity;
             mob.setNoAi(true);
@@ -87,14 +88,14 @@ public final class FabricEntityLifecyclePort implements EntityLifecyclePort {
     private static List<Entity> testEntities(ServerLevel level) {
         List<Entity> entities = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
-            if (entity != null && entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) entities.add(entity);
+            if (entity != null && entity.entityTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) entities.add(entity);
         }
         return entities;
     }
 
     private ServerLevel level(String dimension) {
         MinecraftServer server = serverSupplier.get();
-        ResourceLocation id = dimension == null ? null : ResourceLocation.tryParse(dimension);
+        Identifier id = dimension == null ? null : Identifier.tryParse(dimension);
         return server == null || id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 }

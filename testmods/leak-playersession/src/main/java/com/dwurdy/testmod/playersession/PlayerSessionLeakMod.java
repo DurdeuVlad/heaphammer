@@ -70,7 +70,7 @@ public final class PlayerSessionLeakMod implements ModInitializer {
         if (!isEnabled() || !(value instanceof ServerPlayer player)) {
             return;
         }
-        String name = player.getGameProfile().getName();
+        String name = player.getGameProfile().name();
         if (!isTestPlayer(name) || !ACTIVE_TEST_PLAYERS.add(player.getUUID())) {
             return;
         }
@@ -89,7 +89,7 @@ public final class PlayerSessionLeakMod implements ModInitializer {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (isTestPlayer(player.getGameProfile().getName())) {
+            if (isTestPlayer(player.getGameProfile().name())) {
                 observeJoinedPlayer(player);
             }
         }
@@ -98,7 +98,7 @@ public final class PlayerSessionLeakMod implements ModInitializer {
         }
         Set<UUID> connected = ConcurrentHashMap.newKeySet();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (isTestPlayer(player.getGameProfile().getName())) {
+            if (isTestPlayer(player.getGameProfile().name())) {
                 connected.add(player.getUUID());
             }
         }
@@ -123,7 +123,7 @@ public final class PlayerSessionLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("playersessionleak")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedSessionCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

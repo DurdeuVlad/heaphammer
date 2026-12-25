@@ -17,6 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         branch:
+          - ver/26.3
+          - ver/26.1.2
           - ver/1.21.4
           - ver/1.20.6
           - ver/1.20.4
@@ -42,10 +44,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Set up JDK 21
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: ${{ startsWith(matrix.branch, 'ver/26') && '25' || '21' }}
           distribution: 'temurin'
 
       - name: Setup Gradle

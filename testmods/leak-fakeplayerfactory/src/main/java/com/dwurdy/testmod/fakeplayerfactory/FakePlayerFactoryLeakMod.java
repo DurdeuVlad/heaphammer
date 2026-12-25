@@ -42,7 +42,7 @@ public final class FakePlayerFactoryLeakMod implements ModInitializer {
         LOGGER.info("[TestMod-FakePlayerFactory] Initializing fake-operator factory fixture (mode=OFF).");
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (!isEnabled() || entity == null || !entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) {
+            if (!isEnabled() || entity == null || !entity.entityTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) {
                 return;
             }
             deployOperator(world);
@@ -117,7 +117,7 @@ public final class FakePlayerFactoryLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("fakeplayerfactory")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedOperatorCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

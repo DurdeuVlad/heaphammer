@@ -32,7 +32,7 @@ import org.apache.logging.log4j.LogManager;
 import java.nio.file.Paths;
 
 /**
- * NeoForge 1.21.x entry point. Mirrors the Fabric {@code HeapHammer} initializer,
+ * NeoForge 26.x entry point. Mirrors the Fabric {@code HeapHammer} initializer,
  * wiring the shared domain services onto the NeoForge game event bus.
  */
 @Mod(HeapHammerNeoForge.MOD_ID)
@@ -101,7 +101,7 @@ public class HeapHammerNeoForge {
 		// after startup. Keep them out of the world.
 		gameBus.addListener(EntityJoinLevelEvent.class, event -> {
 			if (event.loadedFromDisk() && !event.getLevel().isClientSide()
-					&& event.getEntity().getTags().contains(DirectNeoForgePlatformAdapter.TEST_ENTITY_TAG)
+					&& event.getEntity().entityTags().contains(DirectNeoForgePlatformAdapter.TEST_ENTITY_TAG)
 					&& !experimentService.isExperimentActive()
 					&& ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
 				event.setCanceled(true);

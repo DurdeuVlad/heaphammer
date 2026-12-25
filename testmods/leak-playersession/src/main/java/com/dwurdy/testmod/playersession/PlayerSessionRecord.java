@@ -17,7 +17,7 @@ public final class PlayerSessionRecord {
         this.player = player;
         this.connection = player.connection;
         this.playerId = player.getUUID();
-        this.playerName = player.getGameProfile().getName();
+        this.playerName = player.getGameProfile().name();
         this.joinNumber = joinNumber;
         diagnosticPayload[0] = (byte) (joinNumber & 0x7f);
     }

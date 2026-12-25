@@ -25,15 +25,16 @@
 	},
 	"mixins": [
 		"heaphammer.mixins.json",
+		"heaphammer.common.mixins.json",
 		{
 			"config": "heaphammer.client.mixins.json",
 			"environment": "client"
 		}
 	],
 	"depends": {
-		"fabricloader": ">=0.19.5",
-		"minecraft": "~1.21.1",
-		"java": ">=21",
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.3",
+		"java": ">=25",
 		"fabric-api": "*"
 	}
 }

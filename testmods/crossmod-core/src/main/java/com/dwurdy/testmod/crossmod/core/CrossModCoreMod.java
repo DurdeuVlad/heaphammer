@@ -28,7 +28,7 @@ public class CrossModCoreMod implements ModInitializer {
     private void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("crossmodcore")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("status").executes(ctx -> {
                     int subs = CrossModEventBus.getSubscriptionCount();
                     ctx.getSource().sendSuccess(() -> Component.literal(

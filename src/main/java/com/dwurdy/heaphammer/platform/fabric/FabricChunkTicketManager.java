@@ -3,7 +3,7 @@ package com.dwurdy.heaphammer.platform.fabric;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -18,15 +18,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Server-side chunk ticket lifecycle manager for Minecraft 1.21.1 on Fabric.
+ * Server-side chunk ticket lifecycle manager for Minecraft 26.x on Fabric.
  */
 public class FabricChunkTicketManager implements ChunkTicketManager {
     private static final Logger LOGGER = LogManager.getLogger("heaphammer-tickets");
 
-    public static final TicketType<ChunkPos> HEAPHAMMER_TICKET = TicketType.create(
-            "heaphammer",
-            Comparator.comparingLong(ChunkPos::toLong)
-    );
+    // Loads and ticks the chunk, never expires and is not saved with the world. It stays out of the
+    // ticket type registry on purpose: only saved tickets need a name, and an extra registry entry
+    // could make players without HeapHammer fail to join.
+    public static final TicketType HEAPHAMMER_TICKET =
+            new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
 
     private final Supplier<MinecraftServer> serverSupplier;
     private final Map<String, Set<Long>> activeTicketsByDimension = new ConcurrentHashMap<>();
@@ -46,11 +47,11 @@ public class FabricChunkTicketManager implements ChunkTicketManager {
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
         ServerChunkCache chunkSource = level.getChunkSource();
         // Distance 1 loads the chunk for processing
-        chunkSource.addRegionTicket(HEAPHAMMER_TICKET, pos, 1, pos);
+        chunkSource.addTicketWithRadius(HEAPHAMMER_TICKET, pos, 1);
 
         activeTicketsByDimension
                 .computeIfAbsent(dimension, k -> ConcurrentHashMap.newKeySet())
-                .add(pos.toLong());
+                .add(pos.pack());
         return true;
     }
 
@@ -58,7 +59,7 @@ public class FabricChunkTicketManager implements ChunkTicketManager {
     public boolean releaseTicket(String dimension, int chunkX, int chunkZ) {
         Set<Long> set = activeTicketsByDimension.get(dimension);
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
-        long key = pos.toLong();
+        long key = pos.pack();
 
         if (set == null || !set.remove(key)) {
             return false;
@@ -67,7 +68,7 @@ public class FabricChunkTicketManager implements ChunkTicketManager {
         ServerLevel level = getLevel(dimension);
         if (level != null) {
             ServerChunkCache chunkSource = level.getChunkSource();
-            chunkSource.removeRegionTicket(HEAPHAMMER_TICKET, pos, 1, pos);
+            chunkSource.removeTicketWithRadius(HEAPHAMMER_TICKET, pos, 1);
         }
         return true;
     }
@@ -98,8 +99,8 @@ public class FabricChunkTicketManager implements ChunkTicketManager {
             if (level != null) {
                 ServerChunkCache chunkSource = level.getChunkSource();
                 for (Long key : keys) {
-                    ChunkPos pos = new ChunkPos(key);
-                    chunkSource.removeRegionTicket(HEAPHAMMER_TICKET, pos, 1, pos);
+                    ChunkPos pos = ChunkPos.unpack(key);
+                    chunkSource.removeTicketWithRadius(HEAPHAMMER_TICKET, pos, 1);
                 }
             }
             keys.clear();
@@ -112,7 +113,7 @@ public class FabricChunkTicketManager implements ChunkTicketManager {
         MinecraftServer server = serverSupplier.get();
         if (server == null) return null;
 
-        ResourceLocation loc = ResourceLocation.tryParse(dimension);
+        Identifier loc = Identifier.tryParse(dimension);
         if (loc == null) return null;
 
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, loc);

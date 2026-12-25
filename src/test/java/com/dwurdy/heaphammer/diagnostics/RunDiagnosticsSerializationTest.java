@@ -17,7 +17,7 @@ class RunDiagnosticsSerializationTest {
     void diagnosticsRoundTrip() {
         RetentionSnapshot retention = new RetentionSnapshot(
                 10L,
-                Map.of("example.Player", new RetentionClassEntry("example.Player", 3L, 2L)));
+                Map.of("example.Player", new RetentionClassEntry("example.Player", 3L, 2L, 1L)));
         WorldStoreDimensionSnapshot world = new WorldStoreDimensionSnapshot(
                 "minecraft:overworld", 2L, 4096L, 9L, 7L, 4L, 3L, 1L, Map.of("0-99", 4L),
                 3L, 8192L, 5L, 16384L);

@@ -2,7 +2,7 @@ package com.dwurdy.heaphammer.platform.neoforge;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -12,22 +12,22 @@ import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 
-import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Production NeoForge 1.21.x implementation of {@link NeoForgeTicketBridge} that talks
+ * Production NeoForge 26.x implementation of {@link NeoForgeTicketBridge} that talks
  * directly to {@link ServerChunkCache} region tickets under a dedicated HeapHammer
  * {@link TicketType}. Holds no live chunk or level references between calls.
  */
 public class DirectNeoForgeTicketBridge implements NeoForgeTicketBridge {
     private static final Logger LOGGER = LogManager.getLogger("heaphammer-neoforge-tickets");
 
-    public static final TicketType<ChunkPos> HEAPHAMMER_TICKET = TicketType.create(
-            "heaphammer",
-            Comparator.comparingLong(ChunkPos::toLong)
-    );
+    // Loads and ticks the chunk, never expires and is not saved with the world. It stays out of the
+    // ticket type registry on purpose: only saved tickets need a name, and an extra registry entry
+    // could make players without HeapHammer fail to join.
+    public static final TicketType HEAPHAMMER_TICKET =
+            new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
 
     private final Supplier<MinecraftServer> serverSupplier;
 
@@ -44,7 +44,7 @@ public class DirectNeoForgeTicketBridge implements NeoForgeTicketBridge {
         }
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
         // Distance 1 loads the chunk for processing
-        level.getChunkSource().addRegionTicket(HEAPHAMMER_TICKET, pos, 1, pos);
+        level.getChunkSource().addTicketWithRadius(HEAPHAMMER_TICKET, pos, 1);
         return true;
     }
 
@@ -55,7 +55,7 @@ public class DirectNeoForgeTicketBridge implements NeoForgeTicketBridge {
             return false;
         }
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
-        level.getChunkSource().removeRegionTicket(HEAPHAMMER_TICKET, pos, 1, pos);
+        level.getChunkSource().removeTicketWithRadius(HEAPHAMMER_TICKET, pos, 1);
         return true;
     }
 
@@ -68,7 +68,7 @@ public class DirectNeoForgeTicketBridge implements NeoForgeTicketBridge {
         MinecraftServer server = serverSupplier.get();
         if (server == null) return null;
 
-        ResourceLocation loc = ResourceLocation.tryParse(dimension);
+        Identifier loc = Identifier.tryParse(dimension);
         if (loc == null) return null;
 
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, loc);

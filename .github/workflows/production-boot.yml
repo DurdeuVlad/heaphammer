@@ -1,61 +1,85 @@
-name: Production server boot (1.21.1)
+name: Production server boot (26.3)
 
-# The live-server matrix and the unit tests run HeapHammer in the development environment, where
-# Minecraft keeps its readable names and every dependency is present. A released Fabric jar runs
-# against intermediary names instead, and that difference hid workloads that did nothing at all.
-# This job boots the *remapped release jar* on a plain Fabric dedicated server with only Fabric API
-# beside it, exactly as an admin would, runs every workload once and reads the reports.
+# The unit tests run HeapHammer in the development environment. This job boots the release jars on
+# plain dedicated servers, exactly as an admin would, runs every workload once and reads the
+# reports. NeoForge is started on the oldest build the jar accepts and on the build it is made with.
 on:
   push:
-    branches: ['master']
+    branches: ['ver/26.3']
   pull_request:
-    branches: ['master']
+    branches: ['ver/26.3']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  MC_VERSION: "1.21.1"
+  MC_VERSION: "26.3"
 
 jobs:
   boot:
-    name: Boot and run every workload
+    name: Boot and run every workload on ${{ matrix.loader }} ${{ matrix.build }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - loader: fabric
+            build: oldest
+            version: "0.19.3"
+          - loader: fabric
+            build: pinned
+          - loader: neoforge
+            build: oldest
+            version: "26.3.0.1-beta"
+          - loader: neoforge
+            build: pinned
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build release jar
-        run: chmod +x gradlew && ./gradlew remapJar --no-daemon
+        run: |
+          chmod +x gradlew
+          if [ "${{ matrix.loader }}" = neoforge ]; then
+            cd loaders/neoforge && ../../gradlew jar --no-daemon
+          else
+            ./gradlew jar --no-daemon
+          fi
       - name: Assemble a production server
         run: |
           set -euo pipefail
-          LOADER=$(grep '^loader_version=' gradle.properties | cut -d= -f2)
-          FAPI=$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)
-          JAR=$(find build/libs -name 'heaphammer-*.jar' ! -name '*sources*' ! -name '*dev*' | head -1)
-          echo "jar: $JAR"
           mkdir -p server/mods
-          cp "$JAR" server/mods/
-          INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
-          curl -fsSL -o server/fabric-server-launch.jar "https://meta.fabricmc.net/v2/versions/loader/$MC_VERSION/$LOADER/$INSTALLER/server/jar"
-          # The GitHub release asset is the full Fabric API jar admins install (with every
-          # module nested); the Maven artifact of this old version loads without them.
-          FAPI_URL_VER=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$FAPI")
-          curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://github.com/FabricMC/fabric/releases/download/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
-          unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
           echo "eula=true" > server/eula.txt
-          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\n' > server/server.properties
+          # An empty server pauses after this many seconds. Every run has to keep it awake.
+          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\npause-when-empty-seconds=5\n' > server/server.properties
+          if [ "${{ matrix.loader }}" = neoforge ]; then
+            NEOFORGE="${{ matrix.version }}"
+            NEOFORGE="${NEOFORGE:-$(grep '^neoforge_version=' loaders/neoforge/gradle.properties | cut -d= -f2)}"
+            cp loaders/neoforge/build/libs/heaphammer-*[0-9].jar server/mods/
+            curl -fsSL --retry 3 -o installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar"
+            java -jar installer.jar --installServer server
+          else
+            LOADER="${{ matrix.version }}"
+            LOADER="${LOADER:-$(grep '^loader_version=' gradle.properties | cut -d= -f2)}"
+            FAPI=$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)
+            cp build/libs/heaphammer-*[0-9].jar server/mods/
+            INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
+            curl -fsSL --retry 3 -o server/fabric-server-launch.jar "https://meta.fabricmc.net/v2/versions/loader/$MC_VERSION/$LOADER/$INSTALLER/server/jar"
+            FAPI_URL_VER=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$FAPI")
+            curl -fsSL --retry 3 -o "server/mods/fabric-api-$FAPI.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
+          fi
+          ls -l server/mods
       - name: Boot, run every workload, read the reports
         run: python3 tools/production_smoke.py server
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-boot-1.21.1
+          name: production-boot-26.3-${{ matrix.loader }}-${{ matrix.build }}
           path: |
             server/server.log
             server/heaphammer/reports/

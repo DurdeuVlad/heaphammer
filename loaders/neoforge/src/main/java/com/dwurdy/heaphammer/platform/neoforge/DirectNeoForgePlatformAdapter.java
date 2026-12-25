@@ -1,11 +1,13 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
+import com.dwurdy.heaphammer.command.CommandPermissions;
+import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
+import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.domain.PlatformCapabilities;
 import com.dwurdy.heaphammer.domain.PlatformCapability;
-import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
-import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
+import com.dwurdy.heaphammer.mixin.MinecraftServerAccessor;
 import com.google.common.collect.Iterables;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -14,11 +16,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.SpawnPlacementTypes;
@@ -41,7 +44,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * Production NeoForge 1.21.x platform adapter backed by a live {@link MinecraftServer}.
+ * Production NeoForge 26.x platform adapter backed by a live {@link MinecraftServer}.
  * Extends the headless {@link NeoForgePlatformAdapter} (kept as the unit-testable base)
  * and overrides every operation with real server behavior while preserving the
  * zero-leaked-reference invariant: only UUIDs, {@link BlockPos} values and packed
@@ -50,9 +53,9 @@ import java.util.function.Supplier;
 public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     public static final String TEST_ENTITY_TAG = "heaphammer:test";
     private static final TagKey<EntityType<?>> COMMON_BOSSES =
-            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("c:bosses"));
+            TagKey.create(Registries.ENTITY_TYPE, Identifier.tryParse("c:bosses"));
     private static final TagKey<EntityType<?>> FORGE_BOSSES =
-            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.tryParse("forge:bosses"));
+            TagKey.create(Registries.ENTITY_TYPE, Identifier.tryParse("forge:bosses"));
 
     private final Supplier<MinecraftServer> serverSupplier;
     private final Map<String, Set<UUID>> liveTestEntitiesByDimension = new ConcurrentHashMap<>();
@@ -83,7 +86,9 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     @Override
     public void keepDimensionTicking(String dimension) {
         ServerLevel level = getLevel(dimension);
-        if (level != null) level.resetEmptyTime();
+        if (level == null) return;
+        level.resetEmptyTime();
+        ((MinecraftServerAccessor) level.getServer()).heaphammer$setEmptyTicks(0);
     }
 
     @Override
@@ -108,7 +113,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         return PlatformCapabilities.builder()
                 .supported(PlatformCapability.PLAYER_LIFECYCLE)
                 .supported(PlatformCapability.PERSISTENT_ENTITIES)
-                .unsupported(PlatformCapability.UNTICKED_CHUNKS, "NeoForge 1.21.1 has no stable public per-entity unticked-chunk contract")
+                .unsupported(PlatformCapability.UNTICKED_CHUNKS, "NeoForge has no stable public per-entity unticked-chunk contract")
                 .supported(PlatformCapability.HISTOGRAM)
                 .supported(PlatformCapability.RETENTION)
                 .supported(PlatformCapability.WORLD_STORE)
@@ -153,14 +158,14 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     @Override
     public EnvironmentFingerprint captureFingerprint() {
         String heapHammerVersion = modVersion("heaphammer", "1.1.1");
-        String mcVersion = modVersion("minecraft", "1.21.1");
-        String loaderVersion = "neoforge-" + modVersion("neoforge", "21.1.248");
-        String javaVersion = System.getProperty("java.version", "21");
+        String mcVersion = modVersion("minecraft", "unknown");
+        String loaderVersion = "neoforge-" + modVersion("neoforge", "unknown");
+        String javaVersion = System.getProperty("java.version", "unknown");
 
         MinecraftServer server = serverSupplier.get();
         long worldSeed = 0L;
-        if (server != null && server.getWorldData() != null && server.getWorldData().worldGenOptions() != null) {
-            worldSeed = server.getWorldData().worldGenOptions().seed();
+        if (server != null && server.overworld() != null) {
+            worldSeed = server.overworld().getSeed();
         }
 
         Map<String, String> mods = new TreeMap<>();
@@ -228,7 +233,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         if (server == null) return;
         server.execute(() -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.hasPermissions(2)) {
+                if (CommandPermissions.check(player.createCommandSourceStack(), CommandPermissions.PERM_USE)) {
                     player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
                 }
             }
@@ -238,16 +243,16 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     @Override
     public List<String> getAvailableEntityTypes() {
         List<String> types = new ArrayList<>();
-        for (ResourceLocation key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(key);
+        for (Identifier key : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(key);
             // Only living mobs: a spawn egg is the registry's own marker for "a mob a player
             // may place". This drops projectiles, dropped items, vehicles, lightning, primed TNT,
             // falling blocks and display entities, which either remove themselves, alter the
             // world, or are not the churn this workload measures.
             // Water-only mobs are left out too: placed on land they suffocate during the hold,
             // and their death drops are entities HeapHammer never tracked.
-            if (type != null && type.canSummon() && type != EntityType.PLAYER
-                    && SpawnEggItem.byId(type) != null
+            if (type != null && type.canSummon()
+                    && SpawnEggItem.byId(type).isPresent()
                     && SpawnPlacements.getPlacementType(type) != SpawnPlacementTypes.IN_WATER
                     && !isBoss(type)) {
                 types.add(key.toString());
@@ -262,7 +267,8 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
      * player and can change the world around them. Mods mark them with these shared tags.
      */
     private static boolean isBoss(EntityType<?> type) {
-        return type.is(COMMON_BOSSES) || type.is(FORGE_BOSSES);
+        return type.builtInRegistryHolder().is(COMMON_BOSSES)
+                || type.builtInRegistryHolder().is(FORGE_BOSSES);
     }
 
     @Override
@@ -281,18 +287,18 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         ServerLevel level = getLevel(dimension);
         if (level == null) return null;
 
-        ResourceLocation loc = ResourceLocation.tryParse(entityTypeId);
+        Identifier loc = Identifier.tryParse(entityTypeId);
         if (loc == null) return null;
 
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(loc);
-        if (type == null || !type.canSummon() || type == EntityType.PLAYER) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(loc);
+        if (type == null || !type.canSummon()) {
             return null;
         }
 
-        Entity entity = type.create(level);
+        Entity entity = type.create(level, EntitySpawnReason.COMMAND);
         if (entity == null) return null;
 
-        entity.moveTo(x, y, z, 0.0f, 0.0f);
+        entity.snapTo(x, y, z, 0.0f, 0.0f);
         if (entity instanceof Mob mob) {
             mob.setNoAi(true);
             mob.setPersistenceRequired();
@@ -322,7 +328,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         if (entity == null) return false;
 
         if ("KILL".equalsIgnoreCase(removeMode)) {
-            entity.kill();
+            entity.kill(level);
         } else {
             entity.discard();
         }
@@ -351,7 +357,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     @Override
     public List<String> getAvailableBlockEntityTypes() {
         List<String> types = new ArrayList<>();
-        for (ResourceLocation key : BuiltInRegistries.BLOCK_ENTITY_TYPE.keySet()) {
+        for (Identifier key : BuiltInRegistries.BLOCK_ENTITY_TYPE.keySet()) {
             types.add(key.toString());
         }
         Collections.sort(types);
@@ -363,10 +369,10 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         ServerLevel level = getLevel(dimension);
         if (level == null) return false;
 
-        ResourceLocation loc = ResourceLocation.tryParse(blockEntityTypeId);
+        Identifier loc = Identifier.tryParse(blockEntityTypeId);
         if (loc == null) return false;
 
-        BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.get(loc);
+        BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(loc);
         if (type == null) return false;
 
         BlockPos pos = new BlockPos(x, y, z);
@@ -479,7 +485,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
                 // /hh cleanup fail exactly when there was something to clean.
                 List<Entity> leftovers = new ArrayList<>();
                 for (Entity entity : level.getAllEntities()) {
-                    if (entity != null && entity.getTags().contains(TEST_ENTITY_TAG)) {
+                    if (entity != null && entity.entityTags().contains(TEST_ENTITY_TAG)) {
                         leftovers.add(entity);
                     }
                 }
@@ -499,7 +505,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         MinecraftServer server = serverSupplier.get();
         if (server == null) return null;
 
-        ResourceLocation loc = ResourceLocation.tryParse(dimension);
+        Identifier loc = Identifier.tryParse(dimension);
         if (loc == null) return null;
 
         ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, loc);
