@@ -26,7 +26,7 @@ public interface PlatformAdapter {
     }
 
     /**
-     * Called every tick of a run. Minecraft stops ticking entities and block entities in a
+     * Called when a run starts and on every tick of it. Minecraft stops ticking entities and block entities in a
      * dimension 15 seconds after its last player left, so a run started from the console would
      * exercise frozen objects, and some of them are only let go by the next tick.
      */
@@ -47,7 +47,8 @@ public interface PlatformAdapter {
     boolean isServerReady();
 
     /**
-     * Shows a message in the chat of every operator who is online. May be called from any thread.
+     * Shows a message in the chat of everyone online who may use /hh: operators, and players
+     * with the permission node. May be called from any thread.
      * The console gets the same text through the log.
      */
     default void tellOperators(String message) {

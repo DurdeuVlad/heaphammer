@@ -25,6 +25,22 @@ jobs:
             java-version: '21'
             leak-mod: fabric
             advanced-fixtures: true
+          - branch: ver/26.3
+            mc-version: '26.3'
+            loader: fabric
+            java-version: '25'
+            leak-mod: fabric
+            advanced-fixtures: true
+            # The leaking test mods fill the default heap before the last player run.
+            server-java-opts: '-Xmx6G'
+          - branch: ver/26.1.2
+            mc-version: '26.1.2'
+            loader: fabric
+            java-version: '25'
+            leak-mod: fabric
+            advanced-fixtures: true
+            # The leaking test mods fill the default heap before the last player run.
+            server-java-opts: '-Xmx6G'
           - branch: ver/1.21.4
             mc-version: '1.21.4'
             loader: fabric

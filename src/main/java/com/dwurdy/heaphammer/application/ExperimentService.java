@@ -85,6 +85,8 @@ public class ExperimentService {
 
         this.activeExecutor = executor;
         recoveryJournal.recordStart(plan);
+        // Newer Minecraft versions pause a server without players: no tick would come to start the run.
+        platform.keepDimensionTicking(plan.spec().dimension());
         return executor;
     }
 

@@ -64,19 +64,21 @@ public final class AnvilWorldStoreScanner implements WorldStoreMetricsPort {
 
     /**
      * Measures the three persisted stores under a dimension root: entity
-     * regions (entities/r/*.mca, parsed for entity attribution), SavedData
-     * (data/*.dat, where map/raid/idcounts growth lands), and chunk regions
-     * (region/*.mca, where block-entity NBT bloat lands). Byte sizes only for
-     * the latter two — growth is the signal, not content.
+     * regions (entities/r.X.Z.mca, parsed for entity attribution), SavedData
+     * (data/*.dat, since Minecraft 26.1 in one folder per namespace, where
+     * map/raid/idcounts growth lands), and chunk regions (region/*.mca, where
+     * block-entity NBT bloat lands). Byte sizes only for the latter two:
+     * growth is the signal, not content. Since 26.1 the overworld has its
+     * chunks under dimensions/ and world-wide data in the world folder, so
+     * both roots count towards the same dimension.
      */
     private void scanDimension(Map<String, WorldStoreDimensionSnapshot> dimensions, String id, Path dimensionRoot) {
         Path entitiesRoot = dimensionRoot.resolve("entities");
         long files = 0L;
         long bytes = 0L;
         Counters counters = new Counters();
-        Path regionRoot = entitiesRoot.resolve("r");
-        if (Files.isDirectory(regionRoot)) {
-            try (java.util.stream.Stream<Path> stream = Files.list(regionRoot)) {
+        if (Files.isDirectory(entitiesRoot)) {
+            try (java.util.stream.Stream<Path> stream = Files.list(entitiesRoot)) {
                 for (Path region : (Iterable<Path>) stream.filter(path -> path.getFileName().toString().endsWith(".mca"))::iterator) {
                     files++;
                     try {
@@ -93,18 +95,30 @@ public final class AnvilWorldStoreScanner implements WorldStoreMetricsPort {
         long[] savedDataStats = directoryStats(dimensionRoot.resolve("data"), ".dat");
         long[] chunkStats = directoryStats(dimensionRoot.resolve("region"), ".mca");
         if (files == 0L && savedDataStats[0] == 0L && chunkStats[0] == 0L) return;
-        dimensions.put(id, new WorldStoreDimensionSnapshot(
+        dimensions.merge(id, new WorldStoreDimensionSnapshot(
                 id, files, bytes, counters.entityCount, counters.persistentEntityCount,
                 counters.itemEntityCount, counters.testEntityCount, counters.testItemEntityCount,
                 counters.itemAgeBuckets,
-                savedDataStats[0], savedDataStats[1], chunkStats[0], chunkStats[1]));
+                savedDataStats[0], savedDataStats[1], chunkStats[0], chunkStats[1]), AnvilWorldStoreScanner::sum);
+    }
+
+    private static WorldStoreDimensionSnapshot sum(WorldStoreDimensionSnapshot a, WorldStoreDimensionSnapshot b) {
+        Map<String, Long> ages = new LinkedHashMap<>(a.itemAgeBuckets());
+        b.itemAgeBuckets().forEach((bucket, count) -> ages.merge(bucket, count, Long::sum));
+        return new WorldStoreDimensionSnapshot(a.dimension(),
+                a.regionFileCount() + b.regionFileCount(), a.regionBytes() + b.regionBytes(),
+                a.entityCount() + b.entityCount(), a.persistentEntityCount() + b.persistentEntityCount(),
+                a.itemEntityCount() + b.itemEntityCount(), a.testEntityCount() + b.testEntityCount(),
+                a.testItemEntityCount() + b.testItemEntityCount(), ages,
+                a.savedDataFileCount() + b.savedDataFileCount(), a.savedDataBytes() + b.savedDataBytes(),
+                a.chunkFileCount() + b.chunkFileCount(), a.chunkBytes() + b.chunkBytes());
     }
 
     private static long[] directoryStats(Path dir, String suffix) {
         if (!Files.isDirectory(dir)) return new long[]{0L, 0L};
         long files = 0L;
         long bytes = 0L;
-        try (java.util.stream.Stream<Path> stream = Files.list(dir)) {
+        try (java.util.stream.Stream<Path> stream = Files.walk(dir)) {
             for (Path path : (Iterable<Path>) stream.filter(
                     candidate -> candidate.getFileName().toString().endsWith(suffix))::iterator) {
                 files++;
@@ -114,7 +128,7 @@ public final class AnvilWorldStoreScanner implements WorldStoreMetricsPort {
                     // Count the file even when its size cannot be read.
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException | java.io.UncheckedIOException ignored) {
             // Return the partial totals gathered so far.
         }
         return new long[]{files, bytes};
