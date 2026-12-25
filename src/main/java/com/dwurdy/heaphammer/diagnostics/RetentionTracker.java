@@ -66,32 +66,46 @@ public final class RetentionTracker {
 
     /** Objects of one class. References that died are dropped at every snapshot. */
     private static final class Observed {
-        private final Map<Integer, Set<WeakReference<Object>>> byIdentity = new HashMap<>();
+        private final Map<Integer, Set<Reference>> byIdentity = new HashMap<>();
         private long total;
 
         private synchronized void add(Object value) {
-            Set<WeakReference<Object>> sameHash =
+            Set<Reference> sameHash =
                     byIdentity.computeIfAbsent(System.identityHashCode(value), ignored -> new HashSet<>(2));
-            for (WeakReference<Object> reference : sameHash) {
+            for (Reference reference : sameHash) {
                 if (reference.get() == value) return;
             }
-            sameHash.add(new WeakReference<>(value));
+            sameHash.add(new Reference(value));
             total++;
         }
 
         private synchronized RetentionClassEntry snapshot(String className) {
-            for (Iterator<Set<WeakReference<Object>>> sets = byIdentity.values().iterator(); sets.hasNext(); ) {
-                Set<WeakReference<Object>> references = sets.next();
+            int held = 0;
+            for (Iterator<Set<Reference>> sets = byIdentity.values().iterator(); sets.hasNext(); ) {
+                Set<Reference> references = sets.next();
                 references.removeIf(reference -> reference.get() == null);
                 if (references.isEmpty()) sets.remove();
+                for (Reference reference : references) {
+                    if (reference.counted) held++;
+                    reference.counted = true;
+                }
             }
-            return new RetentionClassEntry(className, total, size());
+            return new RetentionClassEntry(className, total, size(), held);
         }
 
         private synchronized int size() {
             int count = 0;
-            for (Set<WeakReference<Object>> references : byIdentity.values()) count += references.size();
+            for (Set<Reference> references : byIdentity.values()) count += references.size();
             return count;
+        }
+    }
+
+    private static final class Reference extends WeakReference<Object> {
+        /** Already alive at an earlier snapshot. */
+        private boolean counted;
+
+        private Reference(Object value) {
+            super(value);
         }
     }
 }
