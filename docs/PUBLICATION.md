@@ -1,6 +1,6 @@
 # HeapHammer Release & Publication Guide
 
-This document establishes the canonical release, packaging, and distribution procedure for HeapHammer across GitHub Releases, Modrinth, and CurseForge.
+This document establishes the canonical release, packaging, and distribution procedure for HeapHammer across GitHub Releases and CurseForge. HeapHammer is not published on Modrinth.
 
 ---
 
@@ -32,7 +32,7 @@ HeapHammer adheres to a strict, production-oriented Semantic Versioning standard
 
 > [!IMPORTANT]
 > **Zero Alpha / Pre-Release Policy**:
-> We do **not** launch alpha, beta, or pre-release versions (no `alpha.1`, `-beta`, or `-dev` tags in released artifacts or version strings). Every release launched on GitHub, Modrinth, and CurseForge is an official, production-ready release.
+> We do **not** launch alpha, beta, or pre-release versions (no `alpha.1`, `-beta`, or `-dev` tags in released artifacts or version strings). Every release launched on GitHub and CurseForge is an official, production-ready release.
 
 #### Version Progression Rule of Thumb:
 1. **Major Releases (`X.0.0`)**:
@@ -50,7 +50,7 @@ HeapHammer adheres to a strict, production-oriented Semantic Versioning standard
 |---|---|---|---|
 | **1. Development** | Topic Branches (`feat/*`, `fix/*`) | Features and fixes developed in isolation with test-first evidence. | **None** |
 | **2. Active Release** | `release/v<M>.<m>.0` | Staging line gathering upcoming features. CI compiles and verifies unit and integration tests. | **Staging Gate** |
-| **3. Release Gate** | `release/v<M>.<m>.x` | Tag release (`v1.0.0`). Merge back to `master` and sync downstream to historical LTS branches (`ver/*`). | **Publish to GitHub, Modrinth, CurseForge** |
+| **3. Release Gate** | `release/v<M>.<m>.x` | Tag release (`v1.0.0`). Merge back to `master` and sync downstream to historical LTS branches (`ver/*`). | **Publish to GitHub, CurseForge** |
 | **4. Next Cycle & LTS Decision** | `release/v<M>.<m+1>.0` | If the prior release line is an official LTS line, retain its maintenance branch; otherwise retire the branch. Cut next release branch, bump `gradle.properties`, and resume development. | **Development Resumes** |
 
 ---
@@ -122,16 +122,16 @@ git push origin release/v1.1.0
 
 ## 5. Platform Distribution Configuration
 
-| Configuration Field | GitHub Releases | Modrinth | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/heaphammer) |
-|---|---|---|---|
-| **Project Name / URL** | `HeapHammer` | `HeapHammer` | [`heaphammer`](https://www.curseforge.com/minecraft/mc-mods/heaphammer) |
-| **Project ID** | N/A | N/A | `1687734` |
-| **Category** | Release Tag | `Server Utility`, `Optimization` | `Server Utilities` $\to$ `Administrative` |
-| **Client / Server Side** | N/A | **Server: Required**, Client: Unsupported | **Server Only** (Client: Not Needed) |
-| **License** | LGPL-3.0 | LGPL-3.0-only | GNU LGPL v3.0 |
-| **Primary File** | `build/libs/heaphammer-*.jar` | `build/libs/heaphammer-*.jar` | `build/libs/heaphammer-*.jar` |
-| **Icon Asset** | `assets/heaphammer_logo.png` | `assets/heaphammer_logo.png` | `assets/heaphammer_logo.png` |
-| **Banner Asset** | `assets/heaphammer_banner.png` | `assets/heaphammer_banner.png` | `assets/heaphammer_banner.png` |
+| Configuration Field | GitHub Releases | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/heaphammer) |
+|---|---|---|
+| **Project Name / URL** | `HeapHammer` | [`heaphammer`](https://www.curseforge.com/minecraft/mc-mods/heaphammer) |
+| **Project ID** | N/A | `1687734` |
+| **Category** | Release Tag | `Server Utilities` $\to$ `Administrative` |
+| **Client / Server Side** | N/A | **Server Only** (Client: Not Needed) |
+| **License** | LGPL-3.0 | GNU LGPL v3.0 |
+| **Primary File** | `build/libs/heaphammer-*.jar` | `build/libs/heaphammer-*.jar` |
+| **Icon Asset** | `assets/heaphammer_logo.png` | `assets/heaphammer_logo.png` |
+| **Banner Asset** | `assets/heaphammer_banner.png` | `assets/heaphammer_banner.png` |
 
 ---
 
@@ -156,23 +156,21 @@ Production releases are deployed automatically via `.github/workflows/release.ym
   - **Curated Release Notes**: `docs/RELEASE_X_Y_Z.md` (e.g. `RELEASE_1_2_0.md` for tag `v1.2.0`) takes precedence over generated `git log` bullets on `master` — write the curated doc before tagging.
   - **Dual Quilt Tagging**: All Fabric builds automatically tag both `Fabric` and `Quilt`.
   - **Point-Release Coverage**: Major minor lines map point releases (e.g. `1.21.1` tags `1.21` and `1.21.1`; `1.20.1` tags `1.20` and `1.20.1`; `1.16.5` tags `1.16` through `1.16.5`) so launcher users on sub-releases find the file.
-  - **Modrinth Scoping**: Modrinth versions are uniquely identified as `<modver>+<loader>.<mc>` (e.g. `1.1.1+neoforge.1.21.1`), with the primary 1.21.1 Fabric release designated as `featured: true`.
   - **Platform Failure Isolation**: Platform uploads use `warn-mode` so third-party API hiccups do not fail the overall pipeline.
 - **Secrets required** (configured in repo Settings → Secrets and variables → Actions):
   - `CURSEFORGE_TOKEN` — CurseForge API token (upload scope on project `1687734`)
-  - `MODRINTH_TOKEN` — Modrinth API token (write-version scope on the `heaphammer` project)
   - `GITHUB_TOKEN` — auto-provided by GitHub Actions
 
 `tools/publish-release.ps1` remains available for local/manual staging and mirrors the same loader-qualified naming and nested-build discovery.
 
 ---
 
-## 7. CurseForge & Modrinth Project Maintenance & Anti-Spam Guidelines
+## 7. CurseForge Project Maintenance & Anti-Spam Guidelines
 
 To prevent file browser clutter, notification fatigue, and ensure **ease of installation is #1 priority**:
 
 ### 1. One Active Release Per Version Policy (Eliminating the "100 Entries" Clutter)
-CurseForge and Modrinth displays are file-centric. When publishing across multiple Minecraft versions:
+CurseForge displays are file-centric. When publishing across multiple Minecraft versions:
 - **The Core Rule**: For each supported Minecraft version, there must be **strictly ONE active release** (the latest mod version).
 - **Why Historical Clutter Occurs**:
   - Across releases `v1.0.0`, `v1.0.1`, `v1.0.2`, and `v1.1.0`, files for all 14 branches accumulated unarchived on CurseForge, totaling ~100 entries on the public Files tab.
@@ -184,7 +182,7 @@ CurseForge and Modrinth displays are file-centric. When publishing across multip
   4. *Effect of Archiving*: The files immediately disappear from the public Files tab and launcher search/auto-recommenders, reducing the file list from 100 entries to strictly the 10 canonical LTS targets. The files remain downloadable for anyone with direct legacy links.
 
 ### 2. Active Canonical LTS Targets
-Only the 8 canonical Minecraft lines remain unarchived and active on CurseForge and Modrinth:
+Only the 8 canonical Minecraft lines remain unarchived and active on CurseForge:
 - `26.3` (`[Fabric 26.3]` and `[NeoForge 26.3]`)
 - `26.1.2` (`[Fabric 26.1.2]` and `[NeoForge 26.1.2]`)
 - `1.21.1` (`[Fabric 1.21.1]` and `[NeoForge 1.21.1]`)
@@ -197,4 +195,3 @@ Only the 8 canonical Minecraft lines remain unarchived and active on CurseForge 
 ### 3. Remediation for Uploaded Metadata
 If an upload ever occurs with unformatted titles or changelog dumps:
 - On CurseForge: Click **Edit** on the file in the author dashboard to adjust the **Display Name** to `[<Loader> <MC>] HeapHammer <ModVer>`, update the **Changelog** to the concise summary, and toggle the `Quilt` checkbox.
-- On Modrinth: Unfeature intermediate or legacy version cards so that only the canonical LTS versions are highlighted.
