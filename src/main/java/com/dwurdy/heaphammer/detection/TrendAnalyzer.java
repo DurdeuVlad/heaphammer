@@ -308,15 +308,17 @@ public class TrendAnalyzer {
             return false;
         }
         // A leak adds up cycle after cycle. Vanilla holds a dead mob for a while too, as the target
-        // of another one for example, but that count drops again.
+        // of another one for example, but that count drops again. It also keeps the entities of one
+        // earlier moment in a spare list (EntityTickList), so the players of the last cycle may still
+        // be alive: only objects that outlived two collections show that the pile grows.
         long dropped = 0L;
         int grew = 0;
         for (int i = 1; i < series.size(); i++) {
-            long change = survivors(series.get(i)) - survivors(series.get(i - 1));
+            long change = held(series.get(i)) - held(series.get(i - 1));
             if (change < 0L) dropped -= change;
             if (change > 0L) grew++;
         }
-        long last = survivors(series.get(series.size() - 1));
+        long last = held(series.get(series.size() - 1));
         if (dropped * 10L > last || grew * 2 < series.size() - 1) {
             return false;
         }
@@ -343,6 +345,10 @@ public class TrendAnalyzer {
 
     private static long survivors(RetentionSnapshot snapshot) {
         return snapshot.entries().values().stream().mapToLong(RetentionClassEntry::liveCount).sum();
+    }
+
+    private static long held(RetentionSnapshot snapshot) {
+        return snapshot.entries().values().stream().mapToLong(RetentionClassEntry::heldCount).sum();
     }
 
     /** Trend of objects per cycle that should be gone but are still in memory. */

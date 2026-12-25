@@ -27,7 +27,17 @@ jobs:
         include:
           # Canonical LTS Targets (starting from v1.1.1):
           # Prunes transitional/intermediate versions to focus distribution strictly
-          # on the 6 major LTS lines where >98% of modpack and server traffic resides.
+          # on the major LTS lines and the two 26.x versions that mods settle on.
+          - branch: ver/26.3
+            mc-version: '26.3'
+            java-version: '25'
+            primary-loader: fabric
+            artifact-name: heaphammer-26.3
+          - branch: ver/26.1.2
+            mc-version: '26.1.2'
+            java-version: '25'
+            primary-loader: fabric
+            artifact-name: heaphammer-26.1.2
           - branch: master
             mc-version: '1.21.1'
             java-version: '21'
