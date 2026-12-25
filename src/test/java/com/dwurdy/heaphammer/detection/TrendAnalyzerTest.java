@@ -176,6 +176,28 @@ class TrendAnalyzerTest {
         assertEquals(DetectionClassification.SUSPICIOUS, verdictFor(0, 40, 80, 120, 160, 200, 240, 280, 320, 320));
     }
 
+    @Test
+    @DisplayName("Players of the last cycle that vanilla still holds are not a growing census")
+    void testSurvivorsOfTheLastCycleAloneAreNotGrowth() {
+        // Measured on a clean 26.1.2 server: EntityTickList keeps the entities of one earlier moment.
+        long[] live = {0, 3, 1, 1, 1, 2, 3, 3};
+        List<RetentionSnapshot> series = new java.util.ArrayList<>();
+        for (long count : live) {
+            series.add(new RetentionSnapshot(0L, java.util.Map.of("fixture.Target",
+                    new RetentionClassEntry("fixture.Target", 18L, count, 0L))));
+        }
+        ExperimentSpec spec = ExperimentSpec.builder().warmupIterations(2).iterations(6).build();
+        List<Checkpoint> checkpoints = new java.util.ArrayList<>();
+        checkpoints.add(createCheckpoint(CheckpointPhase.BASELINE, 0, 100L * 1024 * 1024, true));
+        for (int i = 0; i < 6; i++) {
+            checkpoints.add(createCheckpoint(CheckpointPhase.ITERATION_CLEANUP, i, 100L * 1024 * 1024, true));
+        }
+        RunDiagnostics evidence = new RunDiagnostics(null, null, null,
+                series.get(0), series.get(7), series, null, null, null, null, List.of());
+
+        assertEquals(DetectionClassification.PASS, new TrendAnalyzer().analyze(spec, checkpoints, evidence).classification());
+    }
+
     /** Verdict for a flat heap and these survivors: baseline, 2 warm-up cycles, 6 measured ones, final. */
     @Test
     @DisplayName("Survivors counted without a collection are only garbage that nobody removed yet")
@@ -207,7 +229,7 @@ class TrendAnalyzerTest {
 
     private RetentionSnapshot retention(long live) {
         return new RetentionSnapshot(System.currentTimeMillis(),
-                java.util.Map.of("fixture.Target", new RetentionClassEntry("fixture.Target", live, live)));
+                java.util.Map.of("fixture.Target", new RetentionClassEntry("fixture.Target", live, live, live)));
     }
 
     private Checkpoint createCheckpoint(CheckpointPhase phase, int iteration, long heapUsed, boolean cleanupValid) {
