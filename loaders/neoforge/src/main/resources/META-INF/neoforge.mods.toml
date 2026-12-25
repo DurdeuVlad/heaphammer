@@ -11,6 +11,9 @@ authors = "dwurdy"
 description = '''Deterministic stress-testing and retained-memory regression framework for modded Minecraft.'''
 logoFile = "assets/heaphammer/icon.png"
 
+[[mixins]]
+config = "heaphammer.common.mixins.json"
+
 [[dependencies.heaphammer]]
 modId = "neoforge"
 type = "required"

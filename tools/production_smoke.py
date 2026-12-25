@@ -125,6 +125,8 @@ def main():
     for command in ("hh version", "hh doctor", "hh status"):
         server.send(command)
         time.sleep(2)
+    # With pause-when-empty-seconds set low, the first run has to wake a server that paused.
+    server.wait_for(re.compile(r"Server empty for \d+ seconds, pausing"), 10)
     try:
         for command, verdicts in RUNS:
             problems += check_run(server, args.server_dir, command, verdicts)

@@ -49,7 +49,7 @@ jobs:
           curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://github.com/FabricMC/fabric/releases/download/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
           unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
           echo "eula=true" > server/eula.txt
-          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\n' > server/server.properties
+          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\npause-when-empty-seconds=5\n' > server/server.properties
       - name: Boot, run every workload, read the reports
         run: python3 tools/production_smoke.py server
       - uses: actions/upload-artifact@v4
