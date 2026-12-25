@@ -43,7 +43,7 @@ public final class PersistentEntityLeakMod implements ModInitializer {
             }
             Mob mob = (Mob) entity;
             mob.setPersistenceRequired();
-            PersistentEntityRecord record = new PersistentEntityRecord(mob, world.dimension().location().toString(),
+            PersistentEntityRecord record = new PersistentEntityRecord(mob, world.dimension().identifier().toString(),
                     LOAD_COUNT.incrementAndGet());
             if (LEAK_ENABLED.get()) {
                 // Deliberately omit an ENTITY_UNLOAD cleanup hook in LEAK mode.
@@ -57,7 +57,7 @@ public final class PersistentEntityLeakMod implements ModInitializer {
             if (!isEnabled() || entity == null) {
                 return;
             }
-            if (entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) {
+            if (entity.entityTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)) {
                 UNLOAD_COUNT.incrementAndGet();
                 if (!LEAK_ENABLED.get()) {
                     CLEAN_ENTITIES.remove(entity.getUUID());
@@ -74,7 +74,7 @@ public final class PersistentEntityLeakMod implements ModInitializer {
 
     private static boolean isHeapHammerPersistentMob(Entity entity) {
         return entity != null
-                && entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)
+                && entity.entityTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)
                 && entity instanceof Mob mob
                 && mob.isPersistenceRequired();
     }
@@ -82,7 +82,7 @@ public final class PersistentEntityLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("persistententityleak")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedEntityCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

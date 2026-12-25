@@ -60,14 +60,14 @@ public class OmniTrackLeakMod implements ModInitializer {
             if (handler == null || handler.getPlayer() == null) {
                 return;
             }
-            String playerName = handler.getPlayer().getGameProfile().getName();
+            String playerName = handler.getPlayer().getGameProfile().name();
             if (playerName != null && playerName.startsWith(TEST_NAME_PREFIX)) {
                 retainJoinedPlayer(handler.getPlayer());
             }
         });
 
         // Subsystem 1: Chunk Load hook (omits CHUNK_UNLOAD)
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> {
             if (LEAK_ENABLED.get() && chunk != null) {
                 CHUNK_AUDIT_LOG.add(new ChunkAuditRecord(chunk.getPos(), world.dimension(), chunk));
             }
@@ -96,7 +96,7 @@ public class OmniTrackLeakMod implements ModInitializer {
     private void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("omnitrack")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("status").executes(ctx -> {
                     int chunks = CHUNK_AUDIT_LOG.size();
                     int entities = ENTITY_TRACKER.size();

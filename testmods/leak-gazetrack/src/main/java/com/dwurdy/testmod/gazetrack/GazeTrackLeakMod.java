@@ -6,10 +6,11 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,7 +69,7 @@ public final class GazeTrackLeakMod implements ModInitializer {
                             || server.getPlayerList().getPlayer(record.targetId()) == null);
         }
         for (ServerPlayer observer : server.getPlayerList().getPlayers()) {
-            if (!isTestPlayer(observer.getGameProfile().getName())) {
+            if (!isTestPlayer(observer.getGameProfile().name())) {
                 continue;
             }
             OBSERVERS_SEEN.incrementAndGet();
@@ -101,7 +102,9 @@ public final class GazeTrackLeakMod implements ModInitializer {
      */
     private static void recordObservation(ServerPlayer observer, ServerPlayer target) {
         long seq = OBSERVATION_COUNT.incrementAndGet();
-        byte[] serialized = target.saveWithoutId(new CompoundTag()).toString()
+        TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
+        target.saveWithoutId(output);
+        byte[] serialized = output.buildResult().toString()
                 .getBytes(StandardCharsets.UTF_8);
         GazeTargetRecord record = new GazeTargetRecord(observer.getUUID(), target, serialized, seq);
         if (LEAK_ENABLED.get()) {
@@ -122,7 +125,7 @@ public final class GazeTrackLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("gazetrackleak")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedObservationCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

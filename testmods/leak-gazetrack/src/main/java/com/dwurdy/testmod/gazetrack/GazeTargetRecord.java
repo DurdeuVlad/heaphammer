@@ -22,7 +22,7 @@ public final class GazeTargetRecord {
         this.observerId = observerId;
         this.target = target;
         this.targetId = target.getUUID();
-        this.targetName = target.getGameProfile().getName();
+        this.targetName = target.getGameProfile().name();
         this.observationNumber = observationNumber;
         this.serializedTarget = serializedTarget;
     }

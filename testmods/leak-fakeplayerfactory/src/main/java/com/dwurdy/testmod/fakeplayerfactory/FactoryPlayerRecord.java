@@ -21,7 +21,7 @@ public final class FactoryPlayerRecord {
     public FactoryPlayerRecord(ServerPlayer player, long operationNumber) {
         this.player = player;
         this.operatorId = player.getUUID();
-        this.operatorName = player.getGameProfile().getName();
+        this.operatorName = player.getGameProfile().name();
         this.operationNumber = operationNumber;
         operatorPayload[0] = (byte) (operationNumber & 0x7f);
     }

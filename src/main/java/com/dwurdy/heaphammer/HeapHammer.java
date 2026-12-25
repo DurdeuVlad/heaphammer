@@ -14,7 +14,6 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import org.apache.logging.log4j.Logger;
@@ -65,11 +64,11 @@ public class HeapHammer implements ModInitializer {
 		// Mobs of a run that a server crash cut short come back with their chunk, which can be long
 		// after startup. Removed on the next tick, because the level is still adding them here.
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-			if (entity.getTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)
+			if (entity.entityTags().contains(FabricPlatformAdapter.TEST_ENTITY_TAG)
 					&& experimentService != null && !experimentService.isExperimentActive()
 					&& com.dwurdy.heaphammer.infrastructure.config.ConfigManager.getActiveConfig().isAutoCleanupOnStartup()) {
 				MinecraftServer server = level.getServer();
-				server.tell(new TickTask(server.getTickCount(), () -> {
+				server.schedule(new TickTask(server.getTickCount(), () -> {
 					entity.discard();
 					LOGGER.info("Removed test mob {} left over from an interrupted run.", entity.getUUID());
 				}));
@@ -114,19 +113,5 @@ public class HeapHammer implements ModInitializer {
 		});
 
 		LOGGER.info("HeapHammer commands and lifecycle registered successfully.");
-	}
-
-	public static ResourceLocation id(String path) {
-		try {
-			java.lang.reflect.Method m = ResourceLocation.class.getMethod("fromNamespaceAndPath", String.class, String.class);
-			return (ResourceLocation) m.invoke(null, MOD_ID, path);
-		} catch (ReflectiveOperationException ignored) {
-			try {
-				java.lang.reflect.Constructor<ResourceLocation> c = ResourceLocation.class.getConstructor(String.class, String.class);
-				return c.newInstance(MOD_ID, path);
-			} catch (ReflectiveOperationException e) {
-				throw new RuntimeException("Cannot create ResourceLocation for " + MOD_ID + ":" + path, e);
-			}
-		}
 	}
 }

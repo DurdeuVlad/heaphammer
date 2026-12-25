@@ -40,7 +40,7 @@ public class CrossModConsumerMod implements ModInitializer {
             LOGGER.info("[TestMod-CrossModConsumer] {} not detected. Running clean isolated fallback.", CORE_MOD_ID);
         }
 
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> {
             if (chunk != null) {
                 if (CORE_MOD_ACTIVE.get()) {
                     // Collision mode: register uncleaned closure into Mod A's bus
@@ -67,7 +67,7 @@ public class CrossModConsumerMod implements ModInitializer {
     private void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("crossmodconsumer")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("status").executes(ctx -> {
                     boolean core = CORE_MOD_ACTIVE.get();
                     int fallbackCount = FALLBACK_TRANSIENT_MAP.size();

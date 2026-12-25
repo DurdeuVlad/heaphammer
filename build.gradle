@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 }
 
@@ -30,11 +30,10 @@ loom {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	implementation "com.google.code.gson:gson:2.11.0"
 	// Logging goes through log4j, which comes with every Minecraft version; slf4j only since 1.17.
@@ -128,7 +127,7 @@ task buildTestmods(dependsOn: [jarChunkcache, jarOmnitrack, jarCrossmodCore, jar
 // These advanced fixtures use the stable modern Fabric API surface shared by
 // the 1.20.1+ Fabric targets. Keep them out of older Fabric and Forge builds
 // until loader-specific adaptations exist.
-def advancedFabricMinecraftVersions = ['1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1']
+def advancedFabricMinecraftVersions = ['26.1.2', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1']
 if (advancedFabricMinecraftVersions.contains(project.minecraft_version)) {
 	sourceSets {
 		testmodPlayerSession {
