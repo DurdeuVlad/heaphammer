@@ -239,19 +239,22 @@ Beside other mods: 198 mods on NeoForge 1.21.1 with a real player online, 113 on
 
 All commands are **operator gated (OP Level 2+)** and **permission gated**. Non-OP players without permissions cannot execute or tab-complete `/hh` commands.
 
-### Permission Nodes (Fabric Permissions API / LuckPerms)
-HeapHammer automatically integrates with Fabric Permissions API and LuckPerms if present, seamlessly falling back to vanilla OP Level 2:
+### Permission Nodes (Fabric, LuckPerms)
+On Fabric, HeapHammer asks the permissions mod you use, such as LuckPerms. A node you set decides, a node nobody set falls back to OP level 2. On NeoForge and Forge only the OP level counts.
 
-| Permission Node | Description | Default Access |
-|---|---|---|
-| `heaphammer.admin` | Wildcard granting full access to all HeapHammer commands. | OP Level 2 |
-| `heaphammer.use` | Root command access (`/hh`, `/hh version`, `/hh help`). | OP Level 2 |
-| `heaphammer.run` | Execute workloads (`/hh run ...`, `/hh stop`, `/hh cleanup`). | OP Level 2 |
-| `heaphammer.config` | View and reload runtime safety configuration (`/hh config ...`). | OP Level 2 |
-| `heaphammer.diagnostics` | Capture class histograms and `.hprof` heap dumps. | OP Level 2 |
-| `heaphammer.report` | View, export, and diff test reports (`/hh report ...`). | OP Level 2 |
-| `heaphammer.doctor` | View server health and JVM metrics (`/hh doctor`, `/hh metrics`). | OP Level 2 |
-| `heaphammer.plan` | Compute deterministic workload plans (`/hh plan ...`). | OP Level 2 |
+A player who is not an operator needs `heaphammer.use` to see `/hh` at all, plus the node of each command:
+
+| Permission Node | Allows |
+|---|---|
+| `heaphammer.admin` | Every command. No other node is needed. |
+| `heaphammer.use` | `/hh` itself. Required beside every node below. |
+| `heaphammer.run` | `/hh run` |
+| `heaphammer.stop` | `/hh stop`, `/hh abort`, `/hh cancel` |
+| `heaphammer.cleanup` | `/hh cleanup` |
+| `heaphammer.plan` | `/hh plan` |
+| `heaphammer.report` | `/hh report`, `/hh compare` |
+| `heaphammer.diagnostics` | `/hh diagnostics`: class histograms and heap dumps |
+| `heaphammer.<command>` | The command of that name: `version`, `help`, `capabilities`, `doctor`, `status`, `metrics`, `inspect`, `checkpoint`, `scenario`, `replay`, `rerun`, `fixture`, `adapters`, `config` |
 
 ### Command Reference
 Execute via `/hh` in-game or `hh` directly from the dedicated server console:
