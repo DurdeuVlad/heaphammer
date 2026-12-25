@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.1] - 2026-12-25
+
+HeapHammer runs on Minecraft 26.1.2 and 26.3, on Fabric and NeoForge.
+
+### Added
+- **Minecraft 26.1.2 and 26.3**, Fabric and NeoForge, with the same commands and the same tests as on 1.21.1. They need Java 25, like Minecraft itself.
+
+### Fixed
+- **LuckPerms permissions did nothing on Fabric.** Only operators could use `/hh`; players with a `heaphammer.*` permission were refused. A permission that is set also decides for operators now, so an operator can be denied `/hh`.
+- **Players who may use `/hh` through a permission but are not operators never saw the verdict.** It now goes to the chat of everyone who may use the command.
+- **The world storage figures in a report always showed zero saved mobs**, because the scan looked in a folder that Minecraft does not use.
+- **A run could start in a dimension that had already gone to sleep**, so its first mobs and block entities stood still. The dimension is now woken when the run starts.
+- **A clean server could be reported as SUSPICIOUS by the login test**, because Minecraft keeps the players of one earlier moment in a spare list until it needs the list again. Objects that stay the same number and only change places are no longer called a leak.
+
+
 ## [1.3.0] - 2026-12-22
 
 Runs with the default flags can now be trusted, on a clean server and beside a large modpack.

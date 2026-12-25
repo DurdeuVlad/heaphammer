@@ -18,7 +18,7 @@ class AnvilWorldStoreScannerTest {
     @Test
     void scansPersistedEntitiesAndItemAgeBucketsWithoutLoadingMinecraftObjects() throws Exception {
         Path root = Files.createTempDirectory("heaphammer-world-store");
-        Path regionDir = root.resolve("entities").resolve("r");
+        Path regionDir = root.resolve("entities");
         Files.createDirectories(regionDir);
         Files.write(regionDir.resolve("r.0.0.mca"), regionWithEntities());
         Path dataDir = root.resolve("data");
@@ -60,6 +60,30 @@ class AnvilWorldStoreScannerTest {
         assertEquals(512L, overworld.savedDataBytes());
         assertEquals(512L, snapshot.diff(null).dimensions()
                 .get("minecraft:overworld").deltaSavedDataBytes());
+    }
+
+    /** Minecraft 26.1 moved the overworld into dimensions/ and saved data into one folder per namespace. */
+    @Test
+    void readsTheWorldLayoutOfMinecraft26() throws Exception {
+        Path root = Files.createTempDirectory("heaphammer-world-store-26");
+        Path overworldDir = root.resolve("dimensions").resolve("minecraft").resolve("overworld");
+        Files.createDirectories(overworldDir.resolve("entities"));
+        Files.write(overworldDir.resolve("entities").resolve("r.0.0.mca"), regionWithEntities());
+        Files.createDirectories(overworldDir.resolve("region"));
+        Files.write(overworldDir.resolve("region").resolve("r.0.0.mca"), new byte[8192]);
+        Files.createDirectories(overworldDir.resolve("data").resolve("minecraft"));
+        Files.write(overworldDir.resolve("data").resolve("minecraft").resolve("raids.dat"), new byte[300]);
+        Files.createDirectories(root.resolve("data").resolve("minecraft").resolve("maps"));
+        Files.write(root.resolve("data").resolve("minecraft").resolve("scoreboard.dat"), new byte[100]);
+        Files.write(root.resolve("data").resolve("minecraft").resolve("maps").resolve("7.dat"), new byte[20]);
+
+        WorldStoreSnapshot snapshot = new AnvilWorldStoreScanner(root).capture();
+        WorldStoreDimensionSnapshot overworld = snapshot.dimensions().get("minecraft:overworld");
+        assertEquals(1, snapshot.dimensions().size());
+        assertEquals(3L, overworld.entityCount());
+        assertEquals(1L, overworld.chunkFileCount());
+        assertEquals(3L, overworld.savedDataFileCount());
+        assertEquals(420L, overworld.savedDataBytes());
     }
 
     private static byte[] regionWithEntities() throws IOException {
