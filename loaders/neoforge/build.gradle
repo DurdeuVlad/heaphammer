@@ -66,7 +66,7 @@ dependencies {
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-// The shared source tree contains Fabric-specific code (entrypoint, mixins,
+// The shared source tree contains Fabric-specific code (entrypoint, ExampleMixin,
 // platform/fabric) that must not be compiled into the NeoForge artifact.
 // Loader-specific code with net.neoforged.* imports lives exclusively under
 // loaders/neoforge/src — never in src/main/java.
@@ -76,7 +76,7 @@ sourceSets {
 			// 'src/main/java' is already implied; add the repo-root shared tree.
 			srcDir '../../src/main/java'
 			exclude 'com/dwurdy/heaphammer/HeapHammer.java'
-			exclude 'com/dwurdy/heaphammer/mixin/**'
+			exclude 'com/dwurdy/heaphammer/mixin/ExampleMixin.java'
 			exclude 'com/dwurdy/heaphammer/platform/fabric/**'
 		}
 		resources {

@@ -1,11 +1,12 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
+import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
+import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.domain.PlatformCapabilities;
 import com.dwurdy.heaphammer.domain.PlatformCapability;
-import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
-import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
+import com.dwurdy.heaphammer.mixin.MinecraftServerAccessor;
 import com.google.common.collect.Iterables;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
@@ -85,7 +86,9 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
     @Override
     public void keepDimensionTicking(String dimension) {
         ServerLevel level = getLevel(dimension);
-        if (level != null) level.resetEmptyTime();
+        if (level == null) return;
+        level.resetEmptyTime();
+        ((MinecraftServerAccessor) level.getServer()).heaphammer$setEmptyTicks(0);
     }
 
     @Override

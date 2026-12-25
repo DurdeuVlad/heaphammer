@@ -6,6 +6,7 @@ import com.dwurdy.heaphammer.domain.PlatformCapability;
 import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
+import com.dwurdy.heaphammer.mixin.MinecraftServerAccessor;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
 import com.dwurdy.heaphammer.platform.DirectPlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.EntityLifecyclePort;
@@ -160,7 +161,9 @@ public class FabricPlatformAdapter implements PlatformAdapter {
     @Override
     public void keepDimensionTicking(String dimension) {
         ServerLevel level = getLevel(dimension);
-        if (level != null) level.resetEmptyTime();
+        if (level == null) return;
+        level.resetEmptyTime();
+        ((MinecraftServerAccessor) level.getServer()).heaphammer$setEmptyTicks(0);
     }
 
     @Override

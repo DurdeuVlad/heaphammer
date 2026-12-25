@@ -25,6 +25,7 @@
 	},
 	"mixins": [
 		"heaphammer.mixins.json",
+		"heaphammer.common.mixins.json",
 		{
 			"config": "heaphammer.client.mixins.json",
 			"environment": "client"
