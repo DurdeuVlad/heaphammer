@@ -26,7 +26,7 @@ Welcome to the HeapHammer documentation center. Here you will find architectural
 - **[CASE_STUDIES.md](CASE_STUDIES.md)**: Live dedicated server test matrix (9 scenarios), OLS mathematical retention formulation ($y = mx + b$), empirical cross-mod collision proof, and the 4-step modpack leak triage playbook.
 
 ### 3. Release & Operations
-- **[PUBLICATION.md](PUBLICATION.md)**: Canonical release lifecycle, milestone-batched release branching model (`release/v*`), strict Semantic Versioning (Zero Alpha policy), verification checklists, and Modrinth/CurseForge packaging.
+- **[PUBLICATION.md](PUBLICATION.md)**: Canonical release lifecycle, milestone-batched release branching model (`release/v*`), strict Semantic Versioning (Zero Alpha policy), verification checklists, and CurseForge packaging.
 - **[BUILD_TARGETS.md](BUILD_TARGETS.md)**: Canonical version × loader target matrix, nested `loaders/` build layout, per-loader toolchain map, and how to add a new loader target.
 - **[RELEASE_1_3_1.md](RELEASE_1_3_1.md)**: Release notes for 1.3.1 (Minecraft 26.1.2 and 26.3, LuckPerms on Fabric).
 - **[RELEASE_1_3_0.md](RELEASE_1_3_0.md)**: Release notes for 1.3.0 (verdicts that can be trusted with the default flags, and that name what leaks).

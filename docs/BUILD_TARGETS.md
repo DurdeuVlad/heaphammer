@@ -86,7 +86,7 @@ To eliminate mod repository clutter, notification fatigue, and focus QA strictly
 | **1.12.2** | Golden Age classic LTS | Forge | — |
 | **1.7.10** | Vintage classic LTS | Forge | — |
 
-*Note on intermediate/transitional branches (`1.21.4`, `1.20.6`, `1.20.4`, `1.19.4`, `1.19.2`, `1.17.1`, `1.15.2`, `1.14.4`)*: These version branches remain preserved in git history and branch sync, but are excluded from active automated CurseForge, Modrinth, and GitHub production releases to prevent release spam.
+*Note on intermediate/transitional branches (`1.21.4`, `1.20.6`, `1.20.4`, `1.19.4`, `1.19.2`, `1.17.1`, `1.15.2`, `1.14.4`)*: These version branches remain preserved in git history and branch sync, but are excluded from active automated CurseForge and GitHub production releases to prevent release spam.
 
 ---
 
@@ -94,7 +94,7 @@ To eliminate mod repository clutter, notification fatigue, and focus QA strictly
 
 1. Write code on `master` → open PR → merge. `ci.yml` builds root + all `loaders/*/` builds with tests.
 2. Push to `master` triggers `sync-version-branches.yml`, which merges `master` into every `ver/*` branch, runs the root suite **plus every nested loader suite**, and either pushes or opens a `needs-version-adaptation` PR.
-3. Tag `v*.*.*` → `release.yml` checks out the 8 canonical branch targets in parallel, runs `gradlew build` (tests included) for the root build and every nested loader build, stages `heaphammer-<mc>-<loader>-<ver>.jar` files, generates the release-notes table **from the staged files**, then publishes via `mc-publish` to GitHub Releases, Modrinth, and CurseForge.
+3. Tag `v*.*.*` → `release.yml` checks out the 8 canonical branch targets in parallel, runs `gradlew build` (tests included) for the root build and every nested loader build, stages `heaphammer-<mc>-<loader>-<ver>.jar` files, generates the release-notes table **from the staged files**, then publishes via `mc-publish` to GitHub Releases and CurseForge.
 
 If any version's tests fail, that matrix job fails and the publish job never runs.
 
