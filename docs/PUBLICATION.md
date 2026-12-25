@@ -57,11 +57,13 @@ HeapHammer adheres to a strict, production-oriented Semantic Versioning standard
 
 ## 2. Multi-Version Artifact Matrix (LTS Policy from v1.1.1)
 
-Starting from **v1.1.1**, HeapHammer focuses active release distribution exclusively on the **6 canonical LTS Minecraft versions**, producing dedicated binaries for the dominant mod loaders on each line:
+Starting from **v1.1.1**, HeapHammer focuses active release distribution exclusively on the **canonical LTS Minecraft versions** (8 since v1.3.1), producing dedicated binaries for the dominant mod loaders on each line:
 
 | Minecraft Version | Git Branch | Root Build (Primary Loader) | Nested Loader Builds | Build JDK |
 |---|---|---|---|---|
 | **1.21.1** *(Primary)* | `master` / `release/v*` | Fabric (Loom) | `loaders/neoforge` (ModDevGradle) | 21 |
+| **26.3** | `ver/26.3` | Fabric (Loom) | `loaders/neoforge` (ModDevGradle) | 25 |
+| **26.1.2** | `ver/26.1.2` | Fabric (Loom) | `loaders/neoforge` (ModDevGradle) | 25 |
 | **1.20.1** | `ver/1.20.1` | Fabric (Loom) | `loaders/forge` (MDG legacyforge) | 21 |
 | **1.18.2** | `ver/1.18.2` | Fabric (Loom) | `loaders/forge` (MDG legacyforge) | 21 |
 | **1.16.5** | `ver/1.16.5` | Fabric (Loom) | `loaders/forge` (ForgeGradle) | 21 |
@@ -143,11 +145,11 @@ git push origin release/v1.1.0
 Production releases are deployed automatically via `.github/workflows/release.yml`:
 
 - **Trigger**: Pushing a `v*.*.*` tag (e.g. `git tag v1.1.1 && git push origin v1.1.1`), or manual `workflow_dispatch`.
-- **Build**: Parallel matrix builds across the 6 canonical LTS Minecraft version branches (`master`, `ver/1.20.1`, `ver/1.18.2`, `ver/1.16.5`, `ver/1.12.2-forge`, `ver/1.7.10-forge`). Each job runs the full unit suite — `build` implies `test` — and then builds every nested `loaders/*/` project present on that branch. A failing test on any version blocks the release.
+- **Build**: Parallel matrix builds across the 8 canonical Minecraft version branches (`master`, `ver/26.3`, `ver/26.1.2`, `ver/1.20.1`, `ver/1.18.2`, `ver/1.16.5`, `ver/1.12.2-forge`, `ver/1.7.10-forge`). Each job runs the full unit suite: `build` implies `test`: and then builds every nested `loaders/*/` project present on that branch. A failing test on any version blocks the release.
 - **Naming**: Every artifact is staged as `heaphammer-<mc>-<loader>-<modver>.jar`. The mod version is forced uniform via `-Pmod_version=<tag>` so branch `gradle.properties` drift can never leak into a release.
 - **Publish Architecture (2-Phase Deterministic Deployment)**:
   GitHub Releases receives every JAR plus `SHA256SUMS.txt` via `gh release`. Platform publishing is split into two deterministic phases to solve the CurseForge "Download Button" precedence problem:
-  - **Phase 1 (`publish-platforms-secondary`)**: Uploads all historical LTS targets (`1.7.10 Forge`, `1.12.2 Forge`, `1.16.5`, `1.18.2`, `1.20.1`) and secondary loaders (`1.21.1 NeoForge`) in parallel.
+  - **Phase 1 (`publish-platforms-secondary`)**: Uploads all historical LTS targets (`1.7.10 Forge`, `1.12.2 Forge`, `1.16.5`, `1.18.2`, `1.20.1`), the 26.x targets and secondary loaders (`1.21.1 NeoForge`) in parallel.
   - **Phase 2 (`publish-platforms-primary`)**: Uploads the primary modern target (`1.21.1 Fabric`) in a dedicated final step after Phase 1 settles. Because CurseForge's main overview page **"Download"** button serves whichever `Release` file has the most recent upload timestamp, uploading the modern standard last **guarantees that clicking "Download" on CurseForge always serves 1.21.1 Fabric** instead of a legacy 1.7.10 or 1.16.5 Forge JAR.
   - **Standardized Bracketed Display Names**: Files use high-visibility prefixes: `[<Loader> <MC>] HeapHammer <ModVer>` (e.g. `[Fabric 1.21.1] HeapHammer 1.1.1`, `[NeoForge 1.21.1] HeapHammer 1.1.1`, `[Forge 1.20.1] HeapHammer 1.1.1`). This prevents loader truncation in narrow launcher tables and mobile views.
   - **Clean Platform Changelog**: Instead of dumping the full SHA-256 table and commit logs into every file, a concise `PLATFORM_CHANGELOG.md` is generated with user-facing highlights and a direct link to the canonical GitHub Release.
@@ -182,7 +184,9 @@ CurseForge and Modrinth displays are file-centric. When publishing across multip
   4. *Effect of Archiving*: The files immediately disappear from the public Files tab and launcher search/auto-recommenders, reducing the file list from 100 entries to strictly the 10 canonical LTS targets. The files remain downloadable for anyone with direct legacy links.
 
 ### 2. Active Canonical LTS Targets
-Only the 6 canonical LTS Minecraft lines remain unarchived and active on CurseForge and Modrinth:
+Only the 8 canonical Minecraft lines remain unarchived and active on CurseForge and Modrinth:
+- `26.3` (`[Fabric 26.3]` and `[NeoForge 26.3]`)
+- `26.1.2` (`[Fabric 26.1.2]` and `[NeoForge 26.1.2]`)
 - `1.21.1` (`[Fabric 1.21.1]` and `[NeoForge 1.21.1]`)
 - `1.20.1` (`[Fabric 1.20.1]` and `[Forge 1.20.1]`)
 - `1.18.2` (`[Fabric 1.18.2]` and `[Forge 1.18.2]`)
