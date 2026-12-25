@@ -74,6 +74,8 @@ Every jar runs all four tests on a real dedicated server before we release it. O
 
 Server-side only. License: LGPL-3.0, free to include in any modpack.
 
+Not sure which mod leaks? Try the [HeapHammer Diagnostics Pack](https://www.curseforge.com/minecraft/modpacks/heaphammer-diagnostics-pack): HeapHammer and Spark, ready to run on a Fabric server.
+
 Source: [GitHub](https://github.com/DurdeuVlad/heaphammer) · Issues: [GitHub issues](https://github.com/DurdeuVlad/heaphammer/issues)
 
 ***
