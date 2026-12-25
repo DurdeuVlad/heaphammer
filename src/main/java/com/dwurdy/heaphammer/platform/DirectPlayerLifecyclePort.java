@@ -1,11 +1,7 @@
-package com.dwurdy.heaphammer.platform.fabric;
+package com.dwurdy.heaphammer.platform;
 
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.PlayerAction;
-import com.dwurdy.heaphammer.platform.PlayerLifecycleObservers;
-import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
-import com.dwurdy.heaphammer.platform.PlayerViewArea;
-import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
@@ -19,7 +15,7 @@ import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,25 +35,38 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Test logins on Fabric, the way the game's own test framework makes its mock players.
+ * Test logins on Minecraft 26.x for Fabric and NeoForge, the way the game's own test framework
+ * makes its mock players.
  *
- * <p>This calls Minecraft directly instead of through reflection: a released Fabric jar runs
- * against intermediary names, which the build rewrites in code but not in strings, so looking up
- * "ServerPlayer" or "getPlayerList" by name only ever worked in the development environment.
+ * <p>Minecraft 26.1 and newer ship with their real names on every loader, so both loaders share
+ * this class and the compiler checks every call. Older versions need
+ * {@link ReflectivePlayerLifecyclePort} for that.
  */
-public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
+public final class DirectPlayerLifecyclePort implements PlayerLifecyclePort {
     private static final Logger LOGGER = LogManager.getLogger("heaphammer-players");
     private static final String TEST_NAME_PREFIX = "hh_test_";
     private static final int MAX_OUTBOUND_DRAIN_PER_CALL = 8192;
 
     private final Supplier<MinecraftServer> serverSupplier;
+    private final LoginSetup beforeLogin;
     private final Map<UUID, Transport> transports = new HashMap<>();
     private volatile RetentionTracker retentionTracker;
     private String lastJoinFailure;
     private String loggedJoinFailure;
 
-    public FabricPlayerLifecyclePort(Supplier<MinecraftServer> serverSupplier) {
+    public DirectPlayerLifecyclePort(Supplier<MinecraftServer> serverSupplier) {
+        this(serverSupplier, (server, connection, profile) -> { });
+    }
+
+    public DirectPlayerLifecyclePort(Supplier<MinecraftServer> serverSupplier, LoginSetup beforeLogin) {
         this.serverSupplier = serverSupplier;
+        this.beforeLogin = beforeLogin;
+    }
+
+    /** What a loader does with a connection before the player enters the world. */
+    @FunctionalInterface
+    public interface LoginSetup {
+        void prepare(MinecraftServer server, Connection connection, GameProfile profile);
     }
 
     public void attach(RetentionTracker tracker) {
@@ -73,9 +82,14 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
         if (playerList.getPlayer(profileId) != null) return joinFailed("the test player is already online");
 
         GameProfile profile = new GameProfile(profileId, profileName);
+        Transport transport = new Transport();
+        try {
+            beforeLogin.prepare(level.getServer(), transport.connection, profile);
+        } catch (RuntimeException | LinkageError error) {
+            return joinFailed(error);
+        }
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        Transport transport = new Transport();
         player.setPos(x, y, z);
         try {
             playerList.placeNewPlayer(transport.connection, player, cookie);
@@ -89,7 +103,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
             LOGGER.warn("A mod failed while a test player logged in; the player is online, so the test goes on.", error);
         }
         transports.put(profileId, transport);
-        // placeNewPlayer moves fresh players to the world spawn, so set the planned position again.
+        // A mod's login handler may have moved the player, so set the planned position again.
         player.setPos(x, y, z);
         transport.drain();
         PlayerLifecycleObservers.notifyJoined(player);
@@ -131,9 +145,9 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
         } else if (action == PlayerAction.DIMCHANGE) {
             ServerLevel target = level(targetDimension);
             done = target != null;
-            if (done) player.teleportTo(target, x, y, z, Collections.emptySet(), player.getYRot(), player.getXRot());
+            if (done) player.teleportTo(target, x, y, z, Collections.emptySet(), player.getYRot(), player.getXRot(), true);
         } else if (action == PlayerAction.RESPAWN) {
-            ServerPlayer respawned = player.server.getPlayerList()
+            ServerPlayer respawned = player.level().getServer().getPlayerList()
                     .respawn(player, false, Entity.RemovalReason.DISCARDED);
             // The packet handler that normally asks for a respawn does this; without it the logout
             // removes the old player and the new one stays online.
@@ -177,7 +191,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
     public List<int[]> chunksSeenByPlayers(String dimension, double x, double z) {
         ServerLevel level = level(dimension);
         if (level == null) return Collections.emptyList();
-        BlockPos spawn = level.getSharedSpawnPos();
+        BlockPos spawn = level.getRespawnData().pos();
         return PlayerViewArea.chunks(level.getServer().getPlayerList().getViewDistance(), x, z,
                 spawn.getX(), spawn.getZ());
     }
@@ -208,7 +222,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
         List<ServerPlayer> players = new ArrayList<>();
         if (server == null || server.getPlayerList() == null) return players;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.getGameProfile().getName().startsWith(TEST_NAME_PREFIX)) players.add(player);
+            if (player.getGameProfile().name().startsWith(TEST_NAME_PREFIX)) players.add(player);
         }
         return players;
     }
@@ -220,7 +234,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
 
     private ServerLevel level(String dimension) {
         MinecraftServer server = serverSupplier.get();
-        ResourceLocation id = dimension == null ? null : ResourceLocation.tryParse(dimension);
+        Identifier id = dimension == null ? null : Identifier.tryParse(dimension);
         return server == null || id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
@@ -230,7 +244,7 @@ public final class FabricPlayerLifecyclePort implements PlayerLifecyclePort {
         private final EmbeddedChannel channel = new EmbeddedChannel(new ChannelInitializer<Channel>() {
             @Override
             protected void initChannel(Channel created) {
-                // Forge and other mods add their own handlers next to this one and look it up by name.
+                // NeoForge and other mods add their own handlers next to this one and look it up by name.
                 created.pipeline().addLast("packet_handler", connection);
             }
         });

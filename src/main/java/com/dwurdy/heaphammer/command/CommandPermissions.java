@@ -1,6 +1,8 @@
 package com.dwurdy.heaphammer.command;
 
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 
 import java.lang.reflect.Method;
 import java.util.function.IntPredicate;
@@ -36,7 +38,7 @@ public final class CommandPermissions {
      */
     public static boolean check(CommandSourceStack source, String permissionNode, int defaultLevel) {
         if (source == null) return false;
-        return check(source, source::hasPermission, permissionNode, defaultLevel);
+        return check(source, level -> VanillaPermissions.hasLevel(source, level), permissionNode, defaultLevel);
     }
 
     /**
@@ -77,5 +79,12 @@ public final class CommandPermissions {
         }
 
         return false;
+    }
+
+    /** Separate class, so the checks above load without Minecraft in the NeoForge unit tests. */
+    private static final class VanillaPermissions {
+        static boolean hasLevel(CommandSourceStack source, int level) {
+            return source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(level)));
+        }
     }
 }

@@ -53,7 +53,7 @@ public final class CloneCacheLeakMod implements ModInitializer {
         if (!isEnabled() || oldPlayer == null || newPlayer == null) {
             return;
         }
-        if (!isTestPlayer(newPlayer.getGameProfile().getName())) {
+        if (!isTestPlayer(newPlayer.getGameProfile().name())) {
             return;
         }
         ACTIVE_TEST_PLAYERS.add(newPlayer.getUUID());
@@ -73,7 +73,7 @@ public final class CloneCacheLeakMod implements ModInitializer {
         }
         Set<UUID> connected = ConcurrentHashMap.newKeySet();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (isTestPlayer(player.getGameProfile().getName())) {
+            if (isTestPlayer(player.getGameProfile().name())) {
                 connected.add(player.getUUID());
             }
         }
@@ -94,7 +94,7 @@ public final class CloneCacheLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("clonecacheleak")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedCloneCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

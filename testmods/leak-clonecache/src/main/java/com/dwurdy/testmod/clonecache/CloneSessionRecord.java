@@ -20,7 +20,7 @@ public final class CloneSessionRecord {
     public CloneSessionRecord(ServerPlayer player, long cloneNumber) {
         this.player = player;
         this.playerId = player.getUUID();
-        this.playerName = player.getGameProfile().getName();
+        this.playerName = player.getGameProfile().name();
         this.cloneNumber = cloneNumber;
         snapshotPayload[0] = (byte) (cloneNumber & 0x7f);
     }

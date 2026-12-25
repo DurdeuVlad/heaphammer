@@ -1,14 +1,18 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
 import com.dwurdy.heaphammer.domain.PlayerAction;
+import com.dwurdy.heaphammer.platform.DirectPlayerLifecyclePort;
 import com.dwurdy.heaphammer.platform.LoginPreparation;
 import com.dwurdy.heaphammer.platform.PlayerLifecyclePort;
-import com.dwurdy.heaphammer.platform.ReflectivePlayerLifecyclePort;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.network.Connection;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerNegotiationEvent;
+import net.neoforged.neoforge.network.ConfigSync;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,17 +20,23 @@ import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
-/** NeoForge entry point for the shared cross-version player lifecycle bridge. */
+/** NeoForge entry point for the shared 26.x player lifecycle bridge. */
 public final class NeoForgePlayerLifecyclePort implements PlayerLifecyclePort {
-    private final ReflectivePlayerLifecyclePort delegate;
+    private final DirectPlayerLifecyclePort delegate;
 
-    public NeoForgePlayerLifecyclePort(Supplier<?> serverSupplier) {
-        this.delegate = new ReflectivePlayerLifecyclePort(serverSupplier, (connection, profile) ->
-                negotiate((MinecraftServer) serverSupplier.get(), (Connection) connection, (GameProfile) profile));
+    public NeoForgePlayerLifecyclePort(Supplier<MinecraftServer> serverSupplier) {
+        this.delegate = new DirectPlayerLifecyclePort(serverSupplier, NeoForgePlayerLifecyclePort::negotiate);
     }
 
     /** Lets mods load the player before the login, as they do for a real one. */
     private static void negotiate(MinecraftServer server, Connection connection, GameProfile profile) {
+        // NeoForge throws when a mod sends a payload to a client that never announced it. This is
+        // the setup NeoForge gives the mock players of its own game tests.
+        NetworkRegistry.configureMockConnection(connection);
+        // NeoForge stops the server when a player is online whose connection never went through the
+        // config sync step of the configuration phase.
+        ConfigSync.syncAllConfigs(new ServerConfigurationPacketListenerImpl(
+                server, connection, CommonListenerCookie.createInitial(profile, false)));
         List<Future<Void>> work = new ArrayList<>();
         NeoForge.EVENT_BUS.post(new PlayerNegotiationEvent(connection, profile, work));
         work.addAll(LuckPermsLogin.begin(server, connection, profile));

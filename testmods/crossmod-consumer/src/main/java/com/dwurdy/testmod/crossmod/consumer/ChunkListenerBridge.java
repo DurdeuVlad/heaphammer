@@ -29,7 +29,7 @@ public class ChunkListenerBridge {
             this.pos = chunk.getPos();
 
             // Register into Mod A's static EventBus
-            this.subscription = CrossModEventBus.subscribe("chunk_tick_" + pos.x + "_" + pos.z, event -> {
+            this.subscription = CrossModEventBus.subscribe("chunk_tick_" + pos.x() + "_" + pos.z(), event -> {
                 // Lambda closure captures 'this', retaining level, chunk, and statePayload!
                 this.onBridgeEvent(event);
             });

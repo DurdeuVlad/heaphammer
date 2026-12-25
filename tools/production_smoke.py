@@ -3,6 +3,8 @@
 
 Usage: production_smoke.py SERVER_DIR [--jar fabric-server-launch.jar]
 
+A directory where the NeoForge installer ran is started through its own argument file.
+
 Exit code 0 means the server booted and stopped cleanly and every workload really did its work:
 the report exists, no warning says that operations were refused, the clean server got a PASS and
 the built-in leak fixture did not.
@@ -39,8 +41,10 @@ class Server:
     def __init__(self, directory, jar):
         self.log = open(directory / "server.log", "w", encoding="utf-8")
         self.lines = queue.Queue()
+        neoforge = sorted(directory.glob("libraries/net/neoforged/neoforge/*/unix_args.txt"))
+        start = ["@" + str(neoforge[-1].relative_to(directory))] if neoforge else ["-jar", jar]
         self.process = subprocess.Popen(
-            ["java", "-Xms1G", "-Xmx2G", "-jar", jar, "nogui"], cwd=directory, text=True, errors="replace",
+            ["java", "-Xms1G", "-Xmx2G", *start, "nogui"], cwd=directory, text=True, errors="replace",
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1)
         threading.Thread(target=self._read, daemon=True).start()
 

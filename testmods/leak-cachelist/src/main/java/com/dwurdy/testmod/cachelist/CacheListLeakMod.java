@@ -42,7 +42,7 @@ public final class CacheListLeakMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("[TestMod-CacheListLeak] Initializing rebuild-audit fixture (mode=OFF).");
 
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> {
             if (isEnabled() && chunk != null && CACHE.isEmpty()) {
                 rebuildCache("chunk-load");
             }
@@ -88,7 +88,7 @@ public final class CacheListLeakMod implements ModInitializer {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("cachelistleak")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(context -> {
                             int retained = retainedAuditCount();
                             String mode = !ACTIVE.get() ? "OFF" : (LEAK_ENABLED.get() ? "LEAK" : "CLEAN");

@@ -30,7 +30,7 @@ public class ChunkCacheLeakMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("[TestMod-ChunkCache] Initializing single-subsystem chunk cache leak mod.");
 
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> {
             if (LEAK_ENABLED.get() && chunk != null) {
                 ChunkPos pos = chunk.getPos();
                 CACHE.put(pos, new RetainedChunkEntry(pos, world.dimension(), chunk));
@@ -49,7 +49,7 @@ public class ChunkCacheLeakMod implements ModInitializer {
     private void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("chunkcacheleak")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("status").executes(ctx -> {
                     int count = CACHE.size();
                     boolean enabled = LEAK_ENABLED.get();

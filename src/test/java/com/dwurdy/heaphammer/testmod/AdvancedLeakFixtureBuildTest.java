@@ -94,7 +94,7 @@ class AdvancedLeakFixtureBuildTest {
                 .findFirst()
                 .orElse("")
                 : "";
-        Assumptions.assumeTrue(Arrays.asList("1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1")
+        Assumptions.assumeTrue(Arrays.asList("26.1.2", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1")
                         .contains(minecraftVersion),
                 "Advanced fixture packaging is defined for modern Fabric targets only");
     }
