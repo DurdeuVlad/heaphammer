@@ -96,7 +96,7 @@ public final class DirectPlayerLifecyclePort implements PlayerLifecyclePort {
         } catch (RuntimeException | LinkageError error) {
             // Another mod's login handler threw; the player may already be listed by then.
             if (playerList.getPlayer(profileId) == null) {
-                player.getAdvancements().stopListening();
+                player.getAdvancements().clearTriggers();
                 ReflectivePlayerLifecyclePort.forgetPlayer(playerList, profileId);
                 return joinFailed(error);
             }

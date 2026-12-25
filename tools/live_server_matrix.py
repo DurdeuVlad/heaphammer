@@ -51,6 +51,8 @@ NEW_WAVE_FIXTURE_JARS = (
     "testmod-antag-optimizer-1.0.0.jar",
 )
 ADVANCED_FABRIC_MINECRAFT_VERSIONS = {
+    "26.3",
+    "26.1.2",
     "1.21.4",
     "1.21.1",
     "1.20.6",

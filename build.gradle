@@ -127,7 +127,7 @@ task buildTestmods(dependsOn: [jarChunkcache, jarOmnitrack, jarCrossmodCore, jar
 // These advanced fixtures use the stable modern Fabric API surface shared by
 // the 1.20.1+ Fabric targets. Keep them out of older Fabric and Forge builds
 // until loader-specific adaptations exist.
-def advancedFabricMinecraftVersions = ['26.1.2', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1']
+def advancedFabricMinecraftVersions = ['26.3', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1']
 if (advancedFabricMinecraftVersions.contains(project.minecraft_version)) {
 	sourceSets {
 		testmodPlayerSession {

@@ -54,13 +54,13 @@ repositories {
 
 dependencies {
 	// Both are provided by the Minecraft/NeoForge runtime classpath (strictly pinned
-	// to gson 2.13.2 / log4j 2.25.2 by minecraft-dependencies), so compile-only here.
-	compileOnly "com.google.code.gson:gson:2.13.2"
-	compileOnly "org.apache.logging.log4j:log4j-api:2.25.2"
+	// to gson 2.14.0 / log4j 2.26.0 by minecraft-dependencies), so compile-only here.
+	compileOnly "com.google.code.gson:gson:2.14.0"
+	compileOnly "org.apache.logging.log4j:log4j-api:2.26.0"
 
-	testImplementation "com.google.code.gson:gson:2.13.2"
-	testImplementation "org.apache.logging.log4j:log4j-api:2.25.2"
-	testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.25.2"
+	testImplementation "com.google.code.gson:gson:2.14.0"
+	testImplementation "org.apache.logging.log4j:log4j-api:2.26.0"
+	testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.26.0"
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
