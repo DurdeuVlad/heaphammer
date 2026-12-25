@@ -10,11 +10,11 @@
 
 **Deterministic Minecraft server stress testing and retained-memory regression detection.**
 
-[![Release](https://img.shields.io/badge/release-v1.2.0-orange.svg?style=flat-square)](https://github.com/DurdeuVlad/heaphammer/releases)
+[![Release](https://img.shields.io/badge/release-v1.3.1-orange.svg?style=flat-square)](https://github.com/DurdeuVlad/heaphammer/releases)
 [![CurseForge](https://img.shields.io/badge/CurseForge-HeapHammer-F16436?style=flat-square&logo=curseforge&logoColor=white)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1687734?style=flat-square&logo=curseforge&logoColor=white&color=F16436&label=downloads)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
 [![CI](https://github.com/DurdeuVlad/heaphammer/actions/workflows/ci.yml/badge.svg)](https://github.com/DurdeuVlad/heaphammer/actions/workflows/ci.yml)
-[![Minecraft](https://img.shields.io/badge/minecraft-1.7.10_--_1.21.1-brightgreen.svg?style=flat-square)](docs/MULTI_VERSION_ARCHITECTURE.md)
+[![Minecraft](https://img.shields.io/badge/minecraft-1.7.10_--_26.3-brightgreen.svg?style=flat-square)](docs/MULTI_VERSION_ARCHITECTURE.md)
 [![Loaders](https://img.shields.io/badge/loaders-Fabric_%7C_NeoForge_%7C_Forge-blue.svg?style=flat-square)](docs/MULTI_VERSION_ARCHITECTURE.md)
 [![License](https://img.shields.io/badge/license-LGPL--3.0-blueviolet.svg?style=flat-square)](LICENSE)
 [![Side](https://img.shields.io/badge/side-server--only-informational.svg?style=flat-square)](#quickstart)
@@ -216,10 +216,12 @@ The repository includes documented experiments for the regression engine, ticket
 - Covers domain isolation (zero-Minecraft imports), OLS linear regression math, tick budget throttling, configurable safety ceilings, runtime circuit breaker, crash recovery journaling, and path traversal defense-in-depth.
 
 ### 4. Real Dedicated Servers, Every Version
-Before 1.3.0 was released, every jar ran all four workloads (`chunks`, `entities`, `blockentities`, `players`) on a real dedicated server with no other mod installed. CI repeats this for each change with the release jar:
+Before a release every jar runs all four workloads (`chunks`, `entities`, `blockentities`, `players`) on a real dedicated server with no other mod installed. CI repeats this for each change with the release jar:
 
 | Minecraft | Fabric | NeoForge | Forge | Java |
 |---|---|---|---|---|
+| **26.3** | in CI | in CI | | 25 |
+| **26.1.2** | in CI | in CI | | 25 |
 | **1.21.1** | in CI | by hand | | 21 |
 | **1.20.1** | in CI | | by hand | 17, 21 |
 | **1.18.2** | in CI | | by hand | 17, 21 |
@@ -227,7 +229,7 @@ Before 1.3.0 was released, every jar ran all four workloads (`chunks`, `entities
 | **1.12.2** | | | in CI | 8 |
 | **1.7.10** | | | in CI | 8 |
 
-Beside other mods: 198 mods on NeoForge 1.21.1 with a real player online, 113 on Forge 1.20.1, 24 on Forge 1.12.2, 11 on Forge 1.7.10.
+Beside other mods: 98 popular mods on Fabric 26.3, 97 on NeoForge 26.3, 92 on Fabric 26.1.2, 95 on NeoForge 26.1.2, 198 on NeoForge 1.21.1 with a real player online, 113 on Forge 1.20.1, 24 on Forge 1.12.2, 11 on Forge 1.7.10.
 
 *See [docs/CASE_STUDIES.md](docs/CASE_STUDIES.md) and [docs/MULTI_VERSION_ARCHITECTURE.md](docs/MULTI_VERSION_ARCHITECTURE.md) for full server logs, class histograms, and raw JSON benchmark reports.*
 
@@ -238,19 +240,22 @@ Beside other mods: 198 mods on NeoForge 1.21.1 with a real player online, 113 on
 
 All commands are **operator gated (OP Level 2+)** and **permission gated**. Non-OP players without permissions cannot execute or tab-complete `/hh` commands.
 
-### Permission Nodes (Fabric Permissions API / LuckPerms)
-HeapHammer automatically integrates with Fabric Permissions API and LuckPerms if present, seamlessly falling back to vanilla OP Level 2:
+### Permission Nodes (Fabric, LuckPerms)
+On Fabric, HeapHammer asks the permissions mod you use, such as LuckPerms. A node you set decides, a node nobody set falls back to OP level 2. On NeoForge and Forge only the OP level counts.
 
-| Permission Node | Description | Default Access |
-|---|---|---|
-| `heaphammer.admin` | Wildcard granting full access to all HeapHammer commands. | OP Level 2 |
-| `heaphammer.use` | Root command access (`/hh`, `/hh version`, `/hh help`). | OP Level 2 |
-| `heaphammer.run` | Execute workloads (`/hh run ...`, `/hh stop`, `/hh cleanup`). | OP Level 2 |
-| `heaphammer.config` | View and reload runtime safety configuration (`/hh config ...`). | OP Level 2 |
-| `heaphammer.diagnostics` | Capture class histograms and `.hprof` heap dumps. | OP Level 2 |
-| `heaphammer.report` | View, export, and diff test reports (`/hh report ...`). | OP Level 2 |
-| `heaphammer.doctor` | View server health and JVM metrics (`/hh doctor`, `/hh metrics`). | OP Level 2 |
-| `heaphammer.plan` | Compute deterministic workload plans (`/hh plan ...`). | OP Level 2 |
+A player who is not an operator needs `heaphammer.use` to see `/hh` at all, plus the node of each command:
+
+| Permission Node | Allows |
+|---|---|
+| `heaphammer.admin` | Every command. No other node is needed. |
+| `heaphammer.use` | `/hh` itself. Required beside every node below. |
+| `heaphammer.run` | `/hh run` |
+| `heaphammer.stop` | `/hh stop`, `/hh abort`, `/hh cancel` |
+| `heaphammer.cleanup` | `/hh cleanup` |
+| `heaphammer.plan` | `/hh plan` |
+| `heaphammer.report` | `/hh report`, `/hh compare` |
+| `heaphammer.diagnostics` | `/hh diagnostics`: class histograms and heap dumps |
+| `heaphammer.<command>` | The command of that name: `version`, `help`, `capabilities`, `doctor`, `status`, `metrics`, `inspect`, `checkpoint`, `scenario`, `replay`, `rerun`, `fixture`, `adapters`, `config` |
 
 ### Command Reference
 Execute via `/hh` in-game or `hh` directly from the dedicated server console:
@@ -311,6 +316,7 @@ HeapHammer is specifically engineered for safe execution on live staging and pro
 
 HeapHammer uses **Hexagonal Architecture (Ports & Adapters)**. The core domain, math engine, and scenario planning are pure Java with **zero Minecraft dependencies**, aiming to preserve compatibility across supported versions:
 
+- **26.3** and **26.1.2** (Fabric & NeoForge, Java 25)
 - **1.21.1** (Fabric & NeoForge, Java 21)
 - **1.20.1** (Fabric & Forge, Java 17)
 - **1.18.2** (Fabric & Forge, Java 17)
