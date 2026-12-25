@@ -1,4 +1,4 @@
-![HeapHammer](https://media.forgecdn.net/attachments/2460/9/heaphammer-banner-png.png)
+![HeapHammer](https://media.forgecdn.net/attachments/2491/473/heaphammer-banner-26-png.png)
 
 **Find the mod that leaks memory before your players do.** HeapHammer is a server-side test that compresses a day of player traffic into a run of a minute or two, then tells you in one word whether memory came back: **PASS** or **SUSPICIOUS**. Players install nothing.
 
@@ -73,6 +73,8 @@ Oversized runs are refused before they start, and the message names the config k
 Every jar runs all four tests on a real dedicated server before we release it. On 1.16.5, 1.12.2 or 1.7.10, please use 1.3.0 or newer: several older files did not work on a real server.
 
 Server-side only. License: LGPL-3.0, free to include in any modpack.
+
+Not sure which mod leaks? Try the [HeapHammer Diagnostics Pack](https://www.curseforge.com/minecraft/modpacks/heaphammer-diagnostics-pack): HeapHammer and Spark, ready to run on a Fabric server.
 
 Source: [GitHub](https://github.com/DurdeuVlad/heaphammer) · Issues: [GitHub issues](https://github.com/DurdeuVlad/heaphammer/issues)
 
