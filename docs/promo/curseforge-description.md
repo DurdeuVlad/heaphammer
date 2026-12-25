@@ -36,7 +36,7 @@ Hunting a leak after a pack update? Run the same test on the old and the new pac
 
 On a real dedicated server, the plain `/hh run chunks` gives a clean server +0.03 MB per cycle and a PASS. With a test mod that keeps every unloaded chunk, the same command gives +5.65 MB per cycle and SUSPICIOUS, and names what stayed: 851 of 851 chunks. A mod that keeps every dead mob adds only 0.53 MB per cycle, which heap numbers alone would miss. HeapHammer counts the mobs and reports 320 of 320.
 
-It also works beside the mods you already run. We tested it in packs of 198 mods (NeoForge 1.21.1, with a real player online), 113 mods (Forge 1.20.1), 24 mods (Forge 1.12.2) and 11 mods (Forge 1.7.10). In three of those packs the login test found a real leak in an installed mod that kept a player object in memory for every login or respawn.
+It also works beside the mods you already run. We tested it in packs of 92 to 98 popular mods on 26.1.2 and 26.3 (Fabric and NeoForge), 198 mods (NeoForge 1.21.1, with a real player online), 113 mods (Forge 1.20.1), 24 mods (Forge 1.12.2) and 11 mods (Forge 1.7.10). In five of those packs the login test found a real leak in an installed mod that kept a player object in memory for every login or respawn.
 
 ## Commands
 
@@ -61,6 +61,8 @@ Oversized runs are refused before they start, and the message names the config k
 
 | Minecraft | Fabric | NeoForge | Forge | Java |
 | --- | --- | --- | --- | --- |
+| 26.3 | Yes | Yes | | 25 |
+| 26.1.2 | Yes | Yes | | 25 |
 | 1.21.1 | Yes | Yes | | 21 |
 | 1.20.1 | Yes | | Yes | 17 |
 | 1.18.2 | Yes | | Yes | 17 |
