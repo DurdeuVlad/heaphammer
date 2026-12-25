@@ -1,5 +1,6 @@
 package com.dwurdy.heaphammer.platform.fabric;
 
+import com.dwurdy.heaphammer.command.CommandPermissions;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
 import com.dwurdy.heaphammer.domain.PlatformCapabilities;
 import com.dwurdy.heaphammer.domain.PlatformCapability;
@@ -204,7 +205,7 @@ public class FabricPlatformAdapter implements PlatformAdapter {
         if (server == null) return;
         server.execute(() -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.hasPermissions(2)) {
+                if (CommandPermissions.check(player.createCommandSourceStack(), CommandPermissions.PERM_USE)) {
                     player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
                 }
             }
