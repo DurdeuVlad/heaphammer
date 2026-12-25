@@ -26,7 +26,7 @@ public interface PlatformAdapter {
     }
 
     /**
-     * Called every tick of a run. Minecraft stops ticking entities and block entities in a
+     * Called when a run starts and on every tick of it. Minecraft stops ticking entities and block entities in a
      * dimension 15 seconds after its last player left, so a run started from the console would
      * exercise frozen objects, and some of them are only let go by the next tick.
      */
