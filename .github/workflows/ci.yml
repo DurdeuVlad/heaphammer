@@ -29,9 +29,10 @@ jobs:
           TARGET_JAVA=$(grep '^java_version=' gradle.properties | cut -d'=' -f2 | tr -d '\r\n')
           # java_version is the bytecode target (--release). Loom and MDG both
           # require running Gradle itself on JDK 21+, so the runner JVM differs
-          # from the target on branches like 1.20.1 (java_version=17).
+          # from the target on branches like 1.20.1 (java_version=17). Minecraft 26.x
+          # needs a newer JDK than that.
           if grep -qE '^(loom_version|mdg_version)=' gradle.properties; then
-            RUNNER_JAVA=21
+            RUNNER_JAVA=$(( ${TARGET_JAVA:-21} > 21 ? TARGET_JAVA : 21 ))
           else
             RUNNER_JAVA=${TARGET_JAVA:-21}
           fi

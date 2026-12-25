@@ -17,7 +17,7 @@ Welcome to the HeapHammer documentation center. Here you will find architectural
 ## 📖 Complete Document Map
 
 ### 1. Architecture & Platform Portability
-- **[MULTI_VERSION_ARCHITECTURE.md](MULTI_VERSION_ARCHITECTURE.md)**: Hexagonal Architecture (Ports & Adapters), Minecraft version era analysis (1.21.1 to 1.12.2), compatibility matrix, and automated branch synchronization.
+- **[MULTI_VERSION_ARCHITECTURE.md](MULTI_VERSION_ARCHITECTURE.md)**: Hexagonal Architecture (Ports & Adapters), Minecraft version era analysis (26.3 to 1.7.10), compatibility matrix, and automated branch synchronization.
 - **[FORGE_1_12_2_BRIDGE.md](FORGE_1_12_2_BRIDGE.md)**: Platform adapter and reflection-decoupled bridge specification for classic Minecraft 1.12.2 Forge.
 - **[DECISION.md](DECISION.md)**: Architectural Decision Records (ADRs) explaining domain isolation, OLS regression math, branch matrix, and release gating.
 
@@ -28,6 +28,7 @@ Welcome to the HeapHammer documentation center. Here you will find architectural
 ### 3. Release & Operations
 - **[PUBLICATION.md](PUBLICATION.md)**: Canonical release lifecycle, milestone-batched release branching model (`release/v*`), strict Semantic Versioning (Zero Alpha policy), verification checklists, and Modrinth/CurseForge packaging.
 - **[BUILD_TARGETS.md](BUILD_TARGETS.md)**: Canonical version × loader target matrix, nested `loaders/` build layout, per-loader toolchain map, and how to add a new loader target.
+- **[RELEASE_1_3_1.md](RELEASE_1_3_1.md)**: Release notes for 1.3.1 (Minecraft 26.1.2 and 26.3, LuckPerms on Fabric).
 - **[RELEASE_1_3_0.md](RELEASE_1_3_0.md)**: Release notes for 1.3.0 (verdicts that can be trusted with the default flags, and that name what leaks).
 - **[RELEASE_1_1_1.md](RELEASE_1_1_1.md)**: Release notes for 1.1.1 (CurseForge release streamlining and 2-phase distribution architecture).
 - **[RELEASE_1_1_0.md](RELEASE_1_1_0.md)**: Release notes for 1.1.0 (player-session and persistent-entity diagnostic fixtures).
