@@ -47,7 +47,8 @@ public interface PlatformAdapter {
     boolean isServerReady();
 
     /**
-     * Shows a message in the chat of every operator who is online. May be called from any thread.
+     * Shows a message in the chat of everyone online who may use /hh: operators, and players
+     * with the permission node. May be called from any thread.
      * The console gets the same text through the log.
      */
     default void tellOperators(String message) {

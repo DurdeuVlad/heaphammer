@@ -1,5 +1,6 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
+import com.dwurdy.heaphammer.command.CommandPermissions;
 import com.dwurdy.heaphammer.diagnostics.EventMetricsCounter;
 import com.dwurdy.heaphammer.diagnostics.RetentionTracker;
 import com.dwurdy.heaphammer.domain.EnvironmentFingerprint;
@@ -9,7 +10,6 @@ import com.dwurdy.heaphammer.infrastructure.worldstore.AnvilWorldStoreScanner;
 import com.dwurdy.heaphammer.mixin.MinecraftServerAccessor;
 import com.google.common.collect.Iterables;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -233,7 +233,7 @@ public class DirectNeoForgePlatformAdapter extends NeoForgePlatformAdapter {
         if (server == null) return;
         server.execute(() -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                if (CommandPermissions.check(player.createCommandSourceStack(), CommandPermissions.PERM_USE)) {
                     player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD));
                 }
             }
