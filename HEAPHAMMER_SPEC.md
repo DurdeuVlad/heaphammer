@@ -210,11 +210,12 @@ They should be manually triggered or conditionally captured when the experiment 
 
 ### BR-009 — Explicit GC is staging-only measurement support
 
-HeapHammer may optionally request explicit GC at controlled checkpoints if explicitly enabled.
+HeapHammer requests a full GC at its controlled checkpoints, and only during a run an operator started.
 
 It must never present forced GC as a production fix.
 
-Default behavior should be no explicit GC unless configured otherwise.
+It is on by default since 1.3.0: without it a clean server was reported as leaking, because the heap samples
+still contained garbage. `--explicit-gc=false` turns it off, and the verdict is then never better than `INCONCLUSIVE`.
 
 ### BR-010 — Preserve server safety
 

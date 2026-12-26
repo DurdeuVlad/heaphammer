@@ -40,6 +40,7 @@ cd loaders/neoforge
 | Toolchain | Used for | Plugin ID |
 |---|---|---|
 | **Fabric Loom** | Root build on all modern branches (1.14.4 → 1.21.4) | `net.fabricmc.fabric-loom-remap` |
+| **Fabric Loom, no remapping** | Root build on 26.x. Minecraft ships with its real names since 26.1, so there are no mappings and the plain `jar` task makes the release jar | `net.fabricmc.fabric-loom` |
 | **ModDevGradle (MDG)** | `loaders/neoforge` on all NeoForge-capable branches (MC ≥ 1.20.2) | `net.neoforged.moddev` |
 | **MDG legacyforge** | `loaders/forge` on MC 1.17.1 → 1.20.1 (also covers NeoForge 1.20.1) | `net.neoforged.moddev.legacyforge` |
 | **ForgeGradle 5/6** | `loaders/forge` on MC 1.16.5 (legacyforge floor is 1.17) | `net.minecraftforge.gradle` |
@@ -53,6 +54,8 @@ cd loaders/neoforge
 
 | MC | Branch | Fabric | NeoForge | Forge | Build JDK |
 |---|---|---|---|---|---|
+| 26.3 | `ver/26.3` | ✅ root (Loom) | ✅ `loaders/neoforge` (NF 26.3.0.x) | - | 25 |
+| 26.1.2 | `ver/26.1.2` | ✅ root (Loom) | ✅ `loaders/neoforge` (NF 26.1.2.x) | - | 25 |
 | 1.21.4 | `ver/1.21.4` | ✅ root (Loom) | 🛠 `loaders/neoforge` (NF 21.4.x) | ○ | 21 |
 | 1.21.1 | `master` | ✅ root (Loom) | ✅ `loaders/neoforge` (NF 21.1.x) | ○ LexForge 51.x | 21 |
 | 1.20.6 | `ver/1.20.6` | ✅ root (Loom) | 🛠 `loaders/neoforge` (NF 20.6.x) | — | 21 |
@@ -70,10 +73,12 @@ cd loaders/neoforge
 
 ### Canonical LTS Targets Policy (Starting from v1.1.1)
 
-To eliminate mod repository clutter, notification fatigue, and focus QA strictly where community modpacks concentrate (>98% of ecosystem traffic), **HeapHammer release distribution from v1.1.1 onward is strictly scoped to the 6 canonical LTS Minecraft versions**:
+To eliminate mod repository clutter, notification fatigue, and focus QA strictly where community modpacks concentrate (>98% of ecosystem traffic), **HeapHammer release distribution from v1.1.1 onward is strictly scoped to the canonical LTS Minecraft versions**. Since v1.3.1 that includes the two 26.x versions that mods settle on:
 
 | MC Version | Role & Ecosystem Significance | Primary Loader | Nested Loaders |
 |---|---|---|---|
+| **26.3** | Newest version with a wide choice of mods | Fabric | NeoForge |
+| **26.1.2** | The 26.x version most content mods stay on | Fabric | NeoForge |
 | **1.21.1** | Current modern modding standard | Fabric | NeoForge |
 | **1.20.1** | Massive modern modpack LTS | Fabric | Forge |
 | **1.18.2** | Post-Caves & Cliffs LTS | Fabric | Forge |
@@ -81,7 +86,7 @@ To eliminate mod repository clutter, notification fatigue, and focus QA strictly
 | **1.12.2** | Golden Age classic LTS | Forge | — |
 | **1.7.10** | Vintage classic LTS | Forge | — |
 
-*Note on intermediate/transitional branches (`1.21.4`, `1.20.6`, `1.20.4`, `1.19.4`, `1.19.2`, `1.17.1`, `1.15.2`, `1.14.4`)*: These version branches remain preserved in git history and branch sync, but are excluded from active automated CurseForge, Modrinth, and GitHub production releases to prevent release spam.
+*Note on intermediate/transitional branches (`1.21.4`, `1.20.6`, `1.20.4`, `1.19.4`, `1.19.2`, `1.17.1`, `1.15.2`, `1.14.4`)*: These version branches remain preserved in git history and branch sync, but are excluded from active automated CurseForge and GitHub production releases to prevent release spam.
 
 ---
 
@@ -89,7 +94,7 @@ To eliminate mod repository clutter, notification fatigue, and focus QA strictly
 
 1. Write code on `master` → open PR → merge. `ci.yml` builds root + all `loaders/*/` builds with tests.
 2. Push to `master` triggers `sync-version-branches.yml`, which merges `master` into every `ver/*` branch, runs the root suite **plus every nested loader suite**, and either pushes or opens a `needs-version-adaptation` PR.
-3. Tag `v*.*.*` → `release.yml` checks out the 6 canonical LTS branch targets in parallel, runs `gradlew build` (tests included) for the root build and every nested loader build, stages `heaphammer-<mc>-<loader>-<ver>.jar` files, generates the release-notes table **from the staged files**, then publishes via `mc-publish` to GitHub Releases, Modrinth, and CurseForge.
+3. Tag `v*.*.*` → `release.yml` checks out the 8 canonical branch targets in parallel, runs `gradlew build` (tests included) for the root build and every nested loader build, stages `heaphammer-<mc>-<loader>-<ver>.jar` files, generates the release-notes table **from the staged files**, then publishes via `mc-publish` to GitHub Releases and CurseForge.
 
 If any version's tests fail, that matrix job fails and the publish job never runs.
 

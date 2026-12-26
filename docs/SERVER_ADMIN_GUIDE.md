@@ -45,7 +45,7 @@ It loads batches of chunks, spawns test entities, and exercises machine blocks u
 3. Done.
 
 > [!NOTE]
-> **100% Server-Side Only**: Your players do **not** need to install HeapHammer. It runs purely on the server. Supported versions: 1.21.1, 1.20.1, 1.18.2, 1.16.5, and 1.12.2.
+> **100% Server-Side Only**: Your players do **not** need to install HeapHammer. It runs purely on the server. Supported versions: 26.3, 26.1.2, 1.21.1, 1.20.1, 1.18.2, 1.16.5, 1.12.2 and 1.7.10.
 
 ---
 
@@ -61,21 +61,24 @@ hh doctor
 
 ### Step 2: The 2-Minute Stress Test
 ```text
-hh run chunks --iterations=5 --batch=10 --radius=8
+hh run chunks
 ```
-*This catches 80% of all mod leaks.* It simulates rapid exploration across 5 cycles.
-- Loads 10 chunks per batch up to radius 8.
-- Holds them for 5 ticks so terrain and tile entities initialize.
+*This catches 80% of all mod leaks.* It simulates rapid exploration across 8 cycles. The first 2 are warm-up and do not count.
+- Loads 40 chunks per cycle.
+- Holds them for a moment so terrain and tile entities initialize.
 - Releases tickets, waits for cleanup, and measures memory retention.
-- **Total run time**: ~90 seconds.
+- **Total run time**: 1 to 2 minutes. The server pauses briefly before each measurement to collect garbage, so use a staging server or a quiet hour.
 
 ### Step 3: View the Verdict
 ```text
 hh report show last
 ```
 Displays the mathematical verdict:
-- **Slope $\le 0.75\text{ MB/cycle}$ (`PASS`)**: Completely healthy. Normal JVM noise.
-- **Slope $> 2.0\text{ MB/cycle}$ (`SUSPICIOUS`)**: Memory is leaking continuously.
+- **`PASS`**: Memory stays flat from cycle to cycle. A clean server measures under 0.2 MB per cycle.
+- **`SUSPICIOUS`**: Memory grew by more than 5 MB in every cycle, or test objects that should be gone pile up. The text then names them, for example `851 of 851 LevelChunk`. Something is leaking.
+- **`INCONCLUSIVE`**: The run cannot tell. The text says why and what to run next. For slow, steady growth, repeat the run on the same server with `--batch=80`: a leak grows with the batch, warm-up does not.
+
+The report also shows the five classes that grew most, and warnings about mods that refused a test operation.
 
 ---
 

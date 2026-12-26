@@ -11,6 +11,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.1] - 2026-12-25
+
+HeapHammer runs on Minecraft 26.1.2 and 26.3, on Fabric and NeoForge.
+
+### Added
+- **Minecraft 26.1.2 and 26.3**, Fabric and NeoForge, with the same commands and the same tests as on 1.21.1. They need Java 25, like Minecraft itself.
+
+### Fixed
+- **LuckPerms permissions did nothing on Fabric.** Only operators could use `/hh`; players with a `heaphammer.*` permission were refused. A permission that is set also decides for operators now, so an operator can be denied `/hh`.
+- **Players who may use `/hh` through a permission but are not operators never saw the verdict.** It now goes to the chat of everyone who may use the command.
+- **The world storage figures in a report always showed zero saved mobs**, because the scan looked in a folder that Minecraft does not use.
+- **A run could start in a dimension that had already gone to sleep**, so its first mobs and block entities stood still. The dimension is now woken when the run starts.
+- **A clean server could be reported as SUSPICIOUS by the login test**, because Minecraft keeps the players of one earlier moment in a spare list until it needs the list again. Objects that stay the same number and only change places are no longer called a leak.
+
+
+## [1.3.0] - 2026-12-22
+
+Runs with the default flags can now be trusted, on a clean server and beside a large modpack.
+
+### Fixed
+- **Leaks that were reported as PASS.** Chunk tests ran next to the world spawn or the player, where chunks never unload, and released their tickets before the chunks had finished loading. The mob test used 9 mobs per cycle, too few to notice a mod that keeps all of them.
+- **Clean servers reported as SUSPICIOUS.** Garbage was measured when the JVM ignores collection requests (`-XX:+DisableExplicitGC`, part of Aikar's flags), and memory that the server frees late was read as growth.
+- **Login test on NeoForge failed beside KubeJS and other mods that send data at login**, and each refused login left about 3 MB behind without a word. Logins now work, refused ones are cleaned up and reported with their reason.
+- **The login test disconnected every real player who was online.** Test players had names of 20 characters where Minecraft allows 16, so the player list could not be sent.
+- **Login test kept every respawned test player online and in memory.**
+- **Fabric: the login test and persistent mob profile did nothing in the released jar**, because they looked up Minecraft methods by names that only exist in development.
+- **Mobs and block entities stood still in console runs** without players online: Minecraft stops ticking a dimension 15 seconds after the last player leaves it. A run now keeps its dimension ticking.
+- **Test mobs stayed in the world after a server crash in the middle of a run**, and `/hh cleanup` failed with "An unexpected error occurred" whenever it found leftover mobs. Leftovers are now removed as soon as their chunk loads.
+- A run whose every operation was refused, or a mistyped `--include-mod`, no longer gets a PASS. Malformed `--center` values are rejected.
+- **Chunk and login tests measured while released chunks were still queued for unloading**, which looked like growth on a busy or freshly started server. A cycle is now measured once the chunks are gone.
+- Test blocks under trees were refused because leaves were in the way.
+- **Forge 1.16.5 never started**: the jar was Java 17 bytecode and Forge 1.16.5 runs on Java 8. Both 1.16.5 jars are Java 8 bytecode now.
+- **`/hh run entities` crashed Fabric 1.16.5 servers** with `NoSuchMethodError`: it called a method that only the client has.
+- **Forge 1.12.2 and 1.7.10 only started when another mod brought slf4j**, and their mob, block and login tests changed nothing in the world. They start alone and do real work now. Logging uses log4j, which every Minecraft version ships.
+- **LuckPerms on Forge refused every test login**, and on NeoForge did not know the test players, because the login step in which it loads a player was skipped.
+- When another mod refuses a test login, the log shows its stack trace once.
+- One jump in memory on a freshly started server is INCONCLUSIVE, not SUSPICIOUS.
+- Bosses from other mods are left out of the mob pool through the common boss tags.
+- Starting a second run no longer disturbs the one in progress.
+
+### Added
+- **The verdict comes to you.** When a run ends, its result and warnings appear in the console and in the chat of every operator. Until now only a file name was logged.
+- **Verdicts name what leaks.** Every run counts the chunks, mobs, block entities and players that should be gone, and the verdict lists the ones that pile up (`320 of 320 Zombie`).
+- `--dimension=<id>` for every workload.
+- Warnings in the report for refused operations and for chunks that could not unload.
+- `production-boot.yml` runs every workload on a real server with the release jar; `forge-boot.yml` does the same for Forge on 1.16.5, 1.12.2 and 1.7.10.
+
+### Changed
+- Defaults: 8 cycles with 2 warm-up cycles, batch 40, `--explicit-gc=true`, `--diagnostics=retention,histogram`. The server pauses for a full collection at each checkpoint. Use `--explicit-gc=false --diagnostics=none` for the old behaviour.
+- `/hh run chunks` starts at least 48 chunks away from you unless you set `--center`.
+
+---
+
 ## [1.2.4] - 2026-12-21
 
 ### Fixed

@@ -27,7 +27,17 @@ jobs:
         include:
           # Canonical LTS Targets (starting from v1.1.1):
           # Prunes transitional/intermediate versions to focus distribution strictly
-          # on the 6 major LTS lines where >98% of modpack and server traffic resides.
+          # on the major LTS lines and the two 26.x versions that mods settle on.
+          - branch: ver/26.3
+            mc-version: '26.3'
+            java-version: '25'
+            primary-loader: fabric
+            artifact-name: heaphammer-26.3
+          - branch: ver/26.1.2
+            mc-version: '26.1.2'
+            java-version: '25'
+            primary-loader: fabric
+            artifact-name: heaphammer-26.1.2
           - branch: master
             mc-version: '1.21.1'
             java-version: '21'
@@ -247,7 +257,7 @@ jobs:
           } > RELEASE_NOTES.md
           echo "Changelog generated ($(wc -l < RELEASE_NOTES.md) lines)"
 
-          # Generate clean, scannable changelog for CurseForge and Modrinth (no checksum dumps or sync noise)
+          # Generate clean, scannable changelog for CurseForge (no checksum dumps or sync noise)
           {
             echo "### HeapHammer ${TAG}"
             echo ""
@@ -255,11 +265,11 @@ jobs:
             echo ""
             echo "#### Highlights & Changes"
             # Filter out merge commits, branch merges, and automated sync noise for a clean player/admin changelog
-            CLEAN_LOG=$(grep -v -E -- '^-\s*(Merge pull request|Merge branch|Merge HeapHammer|merge\(release\)|chore\(sync\)|chore\(release\))' CHANGELOG.md | head -n 35 || true)
+            CLEAN_LOG=$(grep -v -E -- '^-\s*(Merge pull request|Merge branch|Merge HeapHammer|merge\(release\)|chore\(sync\)|chore\(release\))' CHANGELOG.md | head -n 200 || true)
             if [ -n "$CLEAN_LOG" ]; then
               echo "$CLEAN_LOG"
             else
-              cat CHANGELOG.md | head -n 35
+              head -n 200 CHANGELOG.md
             fi
             echo ""
             echo "---"
@@ -298,7 +308,7 @@ jobs:
         run: |
           echo "## Release ${{ steps.release.outputs.tag }} Published to GitHub" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Modrinth/CurseForge uploads run in the per-file publish-platforms jobs (warn-mode)." >> $GITHUB_STEP_SUMMARY
+          echo "CurseForge uploads run in the per-file publish-platforms jobs (warn-mode)." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Artifacts" >> $GITHUB_STEP_SUMMARY
           ls -1 dist/production/*.jar | sed 's|.*/|`|;s|$`|' | sed 's/^/- /' >> $GITHUB_STEP_SUMMARY
@@ -446,13 +456,6 @@ jobs:
       - name: Publish ${{ matrix.file }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          # Modrinth
-          modrinth-id: heaphammer
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          modrinth-featured: false
-          modrinth-fail-mode: warn
-          modrinth-version: ${{ steps.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.mc }}
-
           # CurseForge: standardized bracketed display name convention
           curseforge-id: '1687734'
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
@@ -511,14 +514,6 @@ jobs:
       - name: Publish Primary Target ${{ matrix.file }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          # Modrinth (marked featured for primary version)
-          modrinth-id: heaphammer
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          modrinth-featured: true
-          modrinth-unfeature-mode: subset
-          modrinth-fail-mode: warn
-          modrinth-version: ${{ steps.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.mc }}
-
           # CurseForge: standardized bracketed display name convention
           curseforge-id: '1687734'
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
