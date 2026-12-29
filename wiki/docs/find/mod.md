@@ -1,10 +1,10 @@
 ---
 title: Which mod is it?
-description: From SUSPICIOUS to the name of one mod, without testing 200 mods one at a time.
+description: From SUSPICIOUS to the name of one mod, fastest ways first.
 keywords: [find mod, culprit, bisect, half, binary search, which mod, diff, compare, histogram, include-mod, remove mods, heap dump, mat]
 ---
 
-HeapHammer says **what** stays in memory. **Who** keeps it is a search, and these are the ways, fastest first. Work on [a copy of your server](first.md#1-make-a-copy-of-your-server).
+Work on [a copy of your server](first.md#1-make-a-copy-of-your-server).
 
 ## 1. Look for a name in the report
 
@@ -12,7 +12,7 @@ HeapHammer says **what** stays in memory. **Who** keeps it is a search, and thes
 /hh report show last
 ```
 
-Read the five lines under "Histogram Growth". A line such as `+320 com.example.coolmaps.ChunkInfo` names the mod outright: the part after `com.` is almost always the author or the mod. Only Java and Minecraft names? Go on.
+Read the five lines under "Histogram Growth". A line such as `+320 com.example.coolmaps.ChunkInfo` names the mod: the part after `com.` is almost always the author or the mod. Only Java and Minecraft names? Go on.
 
 ## 2. Ask one mod at a time
 
@@ -29,7 +29,7 @@ This tells you **whose mobs** leak. The mod that keeps them can still be another
 
 ## 3. Take out half of the mods
 
-This always works, and it is quicker than it sounds: 200 mods take about 8 rounds.
+This always works: 200 mods take about 8 rounds.
 
 {{ picture("halving", "Half of the mods go into chests. Does it still leak?", "A wall of twenty different blocks beside an empty half, with four full chests in front") }}
 
@@ -45,7 +45,7 @@ If the server does not start, a mod is missing its library. Put the library back
 
 ## 4. Prove it
 
-Run the test once without the mod and once with it, then compare the two. This is the run from the front page, and it is all the proof an author needs:
+Run the test once without the mod and once with it, then compare the two:
 
 ```text
 /hh report diff hh-20261229-035708-7212 hh-20261229-040510-5097
@@ -62,7 +62,7 @@ R²: 0.073 vs 0.997 (Diff: +0.924)
 Classification: PASS -> SUSPICIOUS (CHANGED)
 ```
 
-"MISMATCH" is right here: one mod more is exactly the change you wanted to test.
+"MISMATCH" is right here: one mod more is the change you wanted to test.
 
 ## 5. Or look inside
 

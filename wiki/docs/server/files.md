@@ -19,7 +19,7 @@ You can delete reports, plans, dumps and recordings whenever no test is running.
 
 ## Keep a run
 
-Copy its file from `heaphammer/reports/` to a safe place. Put it back into the folder, on any server, and `/hh report show` and `/hh report diff` read it. So you can compare your live server with your test server.
+Copy its file from `heaphammer/reports/` to a safe place. Put it back into the folder, on any server, and `/hh report show` and `/hh report diff` read it.
 
 ## Before you share one
 

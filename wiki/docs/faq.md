@@ -10,7 +10,7 @@ No. It works only on the server.
 
 ## Can I use it in single player?
 
-The commands work in a world with cheats, but the game itself shares the memory with the server, so the numbers are less clean. Use a dedicated server when you can.
+Yes, in a world with cheats. The game shares the memory with the server, so a dedicated server gives cleaner numbers.
 
 ## "Unknown or incomplete command"
 
@@ -18,11 +18,9 @@ You are not an operator, or you typed only `/hh`. Operators of level 2 and highe
 
 ## The server freezes for a moment, again and again
 
-That is Java cleaning up before each measurement, ten times in a normal run. It takes a fraction of a second on a small server and a few seconds with a large pack. Without it there is no verdict. Run the test when nobody plays.
+That is Java cleaning up before each measurement, ten times in a normal run. It takes a fraction of a second on a small server and a few seconds with a large pack. Without it there is no verdict.
 
 ## It says PASS, but my server still crashes
-
-Three usual reasons:
 
 - The leak needs something the four tests do not do, such as opening a screen, using a machine or travelling with a vehicle.
 - It is slow. Try `--batch=100`, or [a long run](tests/long.md).
@@ -34,7 +32,7 @@ Believe the second. A server that has just started still fills its caches.
 
 ## "5 of 320 operations were refused"
 
-That is a note, not a fault. Some blocks and mobs cannot be placed everywhere, for example `minecraft:brushable_block`, the suspicious sand that falls. If nearly everything was refused, choose another place with `--center`.
+Some blocks and mobs cannot be placed everywhere, for example `minecraft:brushable_block`, the suspicious sand that falls. If nearly everything was refused, choose another place with `--center`.
 
 ## "An experiment is already in progress"
 
@@ -42,7 +40,7 @@ One test at a time. `/hh status` shows how far it is, `/hh stop` ends it.
 
 ## "exceeds configured safety ceiling"
 
-You asked for more than the [limits](server/limits.md) allow. The message names the setting to raise.
+That is more than the [limits](server/limits.md) allow. The message names the setting to raise.
 
 ## Do Aikar's flags get in the way?
 
@@ -50,4 +48,4 @@ No. They contain `-XX:+DisableExplicitGC`, which ignores the request to clean up
 
 ## Does it slow the server down when I do not use it?
 
-It does nothing until you type a command. Once you have your answer you can still take it out: it adds no blocks or items to your world.
+No. It does nothing until you type a command, and you can take it out at any time.

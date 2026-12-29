@@ -4,7 +4,7 @@ description: A small Fabric modpack with HeapHammer and spark, ready to run.
 keywords: [diagnostics pack, modpack, spark, profiler, fabric, lithium, ferritecore, krypton, curseforge]
 ---
 
-The [HeapHammer Diagnostics Pack](https://www.curseforge.com/minecraft/modpacks/heaphammer-diagnostics-pack) is a clean place to test one suspect at a time. It holds HeapHammer, the profiler spark and Fabric API, and three mods that many servers have anyway: Lithium, FerriteCore and Krypton.
+The [HeapHammer Diagnostics Pack](https://www.curseforge.com/minecraft/modpacks/heaphammer-diagnostics-pack) holds HeapHammer, the profiler spark, Fabric API, Lithium, FerriteCore and Krypton.
 
 It exists for Fabric on 26.3, 26.1.2, 1.21.1, 1.20.1, 1.18.2 and 1.16.5. For Forge and NeoForge, put HeapHammer into an empty server yourself.
 
@@ -25,4 +25,4 @@ It exists for Fabric on 26.3, 26.1.2, 1.21.1, 1.20.1, 1.18.2 and 1.16.5. For For
 /spark profiler stop
 ```
 
-HeapHammer tells you whether memory stays behind, spark what the server was busy with in the same minute.
+spark then shows what the server was busy with during the test.

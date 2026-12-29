@@ -37,4 +37,4 @@ The last one also unloads the chunks the mobs stand in and loads them again. Tha
 
 ## What it does not find
 
-The mobs have no will of their own here, they do not fight and they do not die. A mod that forgets something only when a mob dies or picks a fight can slip through.
+The mobs do not fight and do not die. A leak that needs a death or a fight can slip through.

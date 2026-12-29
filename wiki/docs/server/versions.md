@@ -21,7 +21,7 @@ The name of the file says both: `heaphammer-1.20.1-forge-1.3.1.jar` is for Minec
 - **On 1.16.5, 1.12.2 and 1.7.10 take 1.3.0 or newer.** Several older files did not work on a real server.
 - Commands and tests are the same everywhere. `/hh capabilities` lists what your version supports.
 
-Every file runs all four tests on a real server before it is released. HeapHammer was also tried beside many other mods: 198 on NeoForge 1.21.1, 113 on Forge 1.20.1, and 92 to 98 on 26.1.2 and 26.3.
+Every file runs all four tests on a real server before it is released. It was also tried beside other mods: 198 on NeoForge 1.21.1, 113 on Forge 1.20.1, and 92 to 98 on 26.1.2 and 26.3.
 
 ## Updating
 
