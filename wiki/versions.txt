@@ -1,0 +1,83 @@
+# The page "Version history" (/history/) is made from this file, newest version first.
+#
+#   = version | date | Minecraft versions        leave the date empty before the release:
+#                                                the version stays hidden until its tag exists
+#   ~ one sentence about it       & what a player has to do, such as "Server and players need it."
+#   + new     * changed     ! fixed, so the versions below can still have it
+#   ? above the first version: a problem the newest version still has
+#
+#   [1.20.1]       right after the sign: only on this Minecraft version
+#   [since 1.2.0]  versions before 1.2.0 did not have this problem
+#   | nolink       at the end of a = line: GitHub shows no release page for it
+#
+# Facts come from the release notes. Write for players, in plain words.
+
+name HeapHammer
+main 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10 26.1.2 26.3
+skip 
+before Minecraft 1.14.4, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.4, 1.20.6 and 1.21.4 have no version after 1.1.0.
+
+? `/hh run entities --strategy=kill` says SUSPICIOUS on a clean server.
+? `/hh run chunks --iterations=1 --duration=70s --interval=10s` is always INCONCLUSIVE.
+? A wrong value such as `--strategy=foo` is accepted without a warning.
+? After `/hh stop` the report says that not one operation succeeded, which is not true.
+? The player test leaves files in the `playerdata`, `stats` and `advancements` folders of the world.
+? NeoForge and Forge do not ask LuckPerms, only Fabric does.
+
+= 1.3.1 | 2026-12-25 | 26.3 26.1.2 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+~ The first version for Minecraft 26.1.2 and 26.3, on Fabric and NeoForge with Java 25.
+! LuckPerms permissions did nothing on Fabric.
+! Staff with a permission, but without operator rights, never saw the verdict.
+! `world storage` always counted 0 mobs.
+! A run could start in a dimension that was not loaded.
+! The login test could call a clean server SUSPICIOUS.
+
+= 1.3.0 | 2026-12-22 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+~ Test results from older versions are not reliable: some leaks passed, and some clean servers looked suspicious.
++ The verdict in chat and in the console, with the name of what leaks.
++ `--dimension`, and warnings when a setting makes a test useless.
+* New defaults: 8 cycles, a batch of 40, and a memory cleanup before each measurement.
+! Leaks were reported as PASS.
+! Clean servers were called SUSPICIOUS, for example with Aikar's flags.
+! The login test failed next to KubeJS and disconnected real players.
+! On Fabric the login test and the persistent profile did nothing.
+! Mobs stood still in runs started from the console.
+! Test mobs stayed in the world after a crash.
+! [1.16.5] Forge never started, and Fabric crashed on `/hh run entities`.
+! [1.12.2 1.7.10] It only started next to a mod that ships slf4j, and the tests for mobs, blocks and logins did nothing.
+
+= 1.2.4 | 2026-12-21 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+! `--explicit-gc=true` had no effect on the measurement.
+
+= 1.2.3 | 2026-12-21 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+! [1.20.1 1.18.2 1.16.5] Fabric crashed at the start on Java 17.
+
+= 1.2.2 | 2026-12-21 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+! [1.16.5] Fabric crashed at the start.
+! Runs got stuck in `CLEANING_UP`.
+! Mobs always appeared at height 64.
+! `--center` and `--radius` were ignored.
+! Arrows and the dragon were among the test mobs.
+! Stopping a run left test blocks behind.
+! The verdict could change without a reason.
+
+= 1.2.1 | 2026-10-05 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+! The file for cleaning up after a crash could come back after a finished run.
+
+= 1.2.0 | 2026-10-05 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
++ `--cohort`, `lookat`, and a wider `world storage` test.
+
+= 1.1.1 | 2026-09-30 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+~ Only the packaging changed.
+
+= 1.1.0 | 2026-09-13 | 1.21.4 1.21.1 1.20.6 1.20.4 1.20.1 1.19.4 1.19.2 1.18.2 1.17.1 1.16.5 1.15.2 1.14.4 1.12.2 1.7.10
++ `/hh compare`, and more details in the reports.
+
+= 1.0.2 | 2026-09-12 | 1.21.4 1.21.1 1.20.6 1.20.4 1.20.1 1.19.4 1.19.2 1.18.2 1.17.1 1.16.5 1.15.2 1.14.4 1.12.2 1.7.10
+! On Forge, a run that was broken off kept its chunks loaded.
+
+= 1.0.1 | 2026-09-10 | 1.21.1 1.20.1 1.18.2 1.16.5 1.12.2 1.7.10
+! A rare mistake in the calculation.
+
+= 1.0.0 | 2026-09-07 | 1.21.4 1.21.1 1.20.1 1.19.2 1.18.2 1.16.5 1.12.2 1.7.10
++ The first version.
