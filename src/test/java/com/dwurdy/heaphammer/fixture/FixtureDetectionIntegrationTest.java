@@ -142,4 +142,13 @@ class FixtureDetectionIntegrationTest {
         assertEquals(0, SyntheticLeakFixture.getRetainedBytes());
         assertEquals(SyntheticLeakFixture.Mode.OFF, SyntheticLeakFixture.getMode());
     }
+
+    @Test
+    @DisplayName("The size given to /hh fixture is the size retained per cycle")
+    void testFixtureUsesConfiguredSize() {
+        SyntheticLeakFixture.configure(SyntheticLeakFixture.Mode.LEAK, 3);
+        SyntheticLeakFixture.onCycle(1);
+        SyntheticLeakFixture.onCycle(2);
+        assertEquals(6L * 1024 * 1024, SyntheticLeakFixture.getRetainedBytes());
+    }
 }

@@ -54,13 +54,13 @@ repositories {
 
 dependencies {
 	// Both are provided by the Minecraft/NeoForge runtime classpath (strictly pinned
-	// to gson 2.10.1 / slf4j 2.0.9 by minecraft-dependencies), so compile-only here.
+	// to gson 2.10.1 / log4j 2.22.1 by minecraft-dependencies), so compile-only here.
 	compileOnly "com.google.code.gson:gson:2.10.1"
-	compileOnly "org.slf4j:slf4j-api:2.0.9"
+	compileOnly "org.apache.logging.log4j:log4j-api:2.22.1"
 
 	testImplementation "com.google.code.gson:gson:2.10.1"
-	testImplementation "org.slf4j:slf4j-api:2.0.9"
-	testRuntimeOnly "org.slf4j:slf4j-simple:2.0.9"
+	testImplementation "org.apache.logging.log4j:log4j-api:2.22.1"
+	testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.22.1"
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -100,6 +100,8 @@ def neoforgePin = project.findProperty('neoforge_version')?.toString()
 def neoforgeMajorMinor = neoforgePin ? neoforgePin.tokenize('.').take(2).join('.') : neoforgePin
 
 processResources {
+	// Without this an incremental build keeps the old version in the jar.
+	inputs.property 'version', project.version
 	filesMatching('META-INF/neoforge.mods.toml') {
 		expand 'version': project.version,
 				'mc_version_range': "[${mcVersion},)",

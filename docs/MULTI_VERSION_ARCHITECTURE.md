@@ -10,13 +10,15 @@ Community adoption concentrates in distinct Minecraft eras:
 
 ```text
 Modern Frontiers & Standards          World-Gen & Nether Bridges       Village/Buzzy Pioneers       Classic Titans
- [1.21.4] ──> [1.21.1] ──> [1.20.6/4/1] ──> [1.19.4/2] ──> [1.18.2] ──> [1.17.1] ──> [1.16.5] ──> [1.15.2] ──> [1.14.4] ──> [1.12.2] ──> [1.7.10]
- Java 21      Java 21      Java 21/17       Java 17        Java 17        Java 17        Java 17/8      Java 8         Java 8         Java 8        Java 8
- Fabric       Fabric/Neo   Fabric/Forge     Fabric/Forge   Fabric/Forge   Fabric         Fabric/Forge   Fabric         Fabric         Forge         Forge
+ [26.3] ──> [26.1.2] ──> [1.21.4] ──> [1.21.1] ──> [1.20.6/4/1] ──> [1.19.4/2] ──> [1.18.2] ──> [1.17.1] ──> [1.16.5] ──> [1.15.2] ──> [1.14.4] ──> [1.12.2] ──> [1.7.10]
+ Java 25    Java 25      Java 21      Java 21      Java 21/17       Java 17        Java 17        Java 17        Java 17/8      Java 8         Java 8         Java 8        Java 8
+ Fabric/Neo Fabric/Neo   Fabric       Fabric/Neo   Fabric/Forge     Fabric/Forge   Fabric/Forge   Fabric         Fabric/Forge   Fabric         Fabric         Forge         Forge
 ```
 
 | Version | Ecosystem Role | JVM | Mod Loaders | Primary Architectural Traits |
 |---|---|---|---|---|
+| **26.3** | **Newest Drop** | Java 25 | Fabric, NeoForge | Same adapters as 26.1.2; `PlayerAdvancements.clearTriggers()` replaces `stopListening()`. |
+| **26.1.2** | **26.x Content Mod Base** | Java 25 | Fabric, NeoForge | No obfuscation and no mappings, `Identifier` replaces `ResourceLocation`, permission objects replace OP level checks, tickets through `TicketType(timeout, flags)`. |
 | **1.21.4** | **Active Frontier** | Java 21 | Fabric | Registry Holder wrapping (`Registry.getValue`), Data Components, `entity.kill(level)`. |
 | **1.21.1** | **Modern Standard (Trunk)** | Java 21 | Fabric, NeoForge | Primary development trunk (`master`). Unified NeoForge & Fabric dual platform support. |
 | **1.20.6** | **Armored Paws Modern** | Java 21 | Fabric | JVM requirement bumped to Java 21 by Mojang. Data component initialization. |
@@ -107,6 +109,8 @@ master (Active Production Trunk — 1.21.1 Fabric & NeoForge, Java 21)
   │
   ├──> release/v*        (Batched release staging — gathers work before official tagging)
   │
+  ├──> ver/26.3          (Newest Drop Fabric/NeoForge, Java 25)
+  ├──> ver/26.1.2        (26.x Content Mod Base Fabric/NeoForge, Java 25)
   ├──> ver/1.21.4        (Active Cutting-Edge Fabric — Java 21)
   ├──> ver/1.20.6        (Armored Paws Modern Fabric — Java 21)
   ├──> ver/1.20.4        (Trails & Tales Modern Fabric — Java 17)
@@ -129,7 +133,7 @@ master (Active Production Trunk — 1.21.1 Fabric & NeoForge, Java 21)
 
 ### Automated Branch Synchronization
 Every push to `master` triggers [`.github/workflows/sync-version-branches.yml`](../.github/workflows/sync-version-branches.yml):
-1. Merges `master` into each historical version branch (`ver/1.21.4`, `ver/1.20.6`, `ver/1.20.4`, `ver/1.20.1`, `ver/1.19.4`, `ver/1.19.2`, `ver/1.18.2`, `ver/1.17.1`, `ver/1.16.5`, `ver/1.15.2`, `ver/1.14.4`, `ver/1.12.2-forge`, `ver/1.7.10-forge`).
+1. Merges `master` into each version branch (`ver/26.3`, `ver/26.1.2`, `ver/1.21.4`, `ver/1.20.6`, `ver/1.20.4`, `ver/1.20.1`, `ver/1.19.4`, `ver/1.19.2`, `ver/1.18.2`, `ver/1.17.1`, `ver/1.16.5`, `ver/1.15.2`, `ver/1.14.4`, `ver/1.12.2-forge`, `ver/1.7.10-forge`).
 2. Executes `./gradlew test` with the branch's specific JVM target, **plus `test` inside every `loaders/*/` nested build present on that branch**.
 3. If clean $\rightarrow$ pushes automatically.
 4. If conflict/adaptation required $\rightarrow$ automatically opens a PR labeled `needs-version-adaptation`.
@@ -141,6 +145,9 @@ Nested `loaders/<loader>/` directories propagate through these merges as additiv
 ## 5. Version Adaptation Recipes
 
 When implementing a new platform branch or resolving an adaptation PR:
+
+### 0. Servers Without Players (1.21.2 and newer)
+- An empty server pauses after `pause-when-empty-seconds` (default 60) and runs no ticks. `keepDimensionTicking` must also reset `MinecraftServer.emptyTicks`, or every longer console run freezes. `ver/26.1.2` does it with `MinecraftServerAccessor`.
 
 ### 1. Registry Resolution
 - **1.21.4**: Use `Registry.getValue(loc)` (since `Registry.get` wraps in `Holder.Reference`).

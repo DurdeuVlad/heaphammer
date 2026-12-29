@@ -194,7 +194,8 @@ public record ExperimentSpec(
         private int settleTicks = 40;
         private int maxOperationsPerTick = 10;
         private long maxMillisPerTick = 15;
-        private boolean explicitGc = false;
+        // On by default: without a full GC the heap samples are mostly garbage and prove nothing.
+        private boolean explicitGc = true;
         private double coverage = 1.0;
         private List<String> includeMods = new ArrayList<>();
         private List<String> excludeMods = new ArrayList<>();

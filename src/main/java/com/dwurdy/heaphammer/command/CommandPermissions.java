@@ -22,6 +22,9 @@ public final class CommandPermissions {
 
     public static final int OP_LEVEL_ADMIN = 2;
 
+    /** Entry class of fabric-permissions-api, which LuckPerms brings along on Fabric. */
+    static final String PERMISSIONS_API = "me.lucko.fabric.api.permissions.v0.Permissions";
+
     private CommandPermissions() {}
 
     /**
@@ -54,28 +57,49 @@ public final class CommandPermissions {
             return false;
         }
 
-        // 1. Try LuckPerms / Fabric Permissions API via reflection if a genuine source object is present
+        // 1. Ask LuckPerms or another permissions mod, if one is installed
         if (rawSource != null) {
             try {
-                Class<?> permsClass = Class.forName("me.lucko.fabric.permissions.Permissions");
-                Method checkMethod = permsClass.getMethod("check", CommandSourceStack.class, String.class, int.class);
-
-                // Check wildcard admin permission first
-                boolean isAdmin = (boolean) checkMethod.invoke(null, rawSource, PERM_ADMIN, defaultLevel);
-                if (isAdmin) return true;
-
-                // Check specific permission node
-                return (boolean) checkMethod.invoke(null, rawSource, permissionNode, defaultLevel);
-            } catch (Throwable ignored) {
-                // Permissions API not present, proceed to fallback predicate
+                return check(Class.forName(PERMISSIONS_API), rawSource, fallbackPredicate, permissionNode, defaultLevel);
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                // No permissions mod, proceed to the OP level
             }
         }
 
         // 2. Fall back to vanilla OP level check
-        if (fallbackPredicate != null) {
-            return fallbackPredicate.test(defaultLevel);
-        }
+        return fallbackPredicate != null && fallbackPredicate.test(defaultLevel);
+    }
 
-        return false;
+    /**
+     * A node the permissions mod knows decides, also against an operator. A node nobody set
+     * falls back to the OP level.
+     */
+    static boolean check(Class<?> api, Object source, IntPredicate fallbackPredicate, String permissionNode, int defaultLevel) {
+        Boolean admin = ask(api, source, PERM_ADMIN, boolean.class, false);
+        if (Boolean.TRUE.equals(admin)) return true;
+        Boolean granted = ask(api, source, permissionNode, int.class, defaultLevel);
+        if (granted != null) return granted;
+        return fallbackPredicate != null && fallbackPredicate.test(defaultLevel);
+    }
+
+    /**
+     * Calls {@code Permissions.check(source, node, default)}. The method is found by what it
+     * accepts, because its first parameter is an interface of the command source whose name
+     * differs between Minecraft versions. Returns null when there is no such method.
+     */
+    private static Boolean ask(Class<?> api, Object source, String node, Class<?> defaultType, Object defaultValue) {
+        for (Method method : api.getMethods()) {
+            Class<?>[] types = method.getParameterTypes();
+            if (!method.getName().equals("check") || method.getReturnType() != boolean.class || types.length != 3
+                    || !types[0].isInstance(source) || types[1] != String.class || types[2] != defaultType) {
+                continue;
+            }
+            try {
+                return (Boolean) method.invoke(null, source, node, defaultValue);
+            } catch (ReflectiveOperationException e) {
+                return null;
+            }
+        }
+        return null;
     }
 }

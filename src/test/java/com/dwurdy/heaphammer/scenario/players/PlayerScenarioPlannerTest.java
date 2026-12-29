@@ -116,4 +116,21 @@ class PlayerScenarioPlannerTest {
         double dz = firstLook.z() - firstJoin.z();
         assertTrue(Math.sqrt(dx * dx + dz * dz) < 32.0, "LOOKAT target outside the gaze range");
     }
+
+    @Test
+    @DisplayName("Test player names fit in the 16 characters the player list packet allows")
+    void namesFitInPlayerListPacket() {
+        // Longer names cannot be sent, and the server then disconnects every real player online.
+        ExperimentSpec spec = ExperimentSpec.builder().scenarioId(ScenarioId.PLAYERS)
+                .iterations(20).loginsPerCycle(5).build();
+        List<ResolvedPlayerOperation> operations = new PlayerScenarioPlanner().plan(spec).playerOperations();
+        for (ResolvedPlayerOperation operation : operations) {
+            assertTrue(operation.profileName().matches("hh_test_[0-9a-f]{8}"), operation.profileName());
+        }
+        assertEquals(100, operations.stream().map(ResolvedPlayerOperation::profileName).distinct().count());
+
+        ResolvedPlayerOperation savedByAnOlderVersion = new ResolvedPlayerOperation(0, 0, "minecraft:overworld",
+                java.util.UUID.randomUUID(), "hh_test_4fc07b6df879", PlayerAction.JOIN, 0, 64, 0);
+        assertEquals("hh_test_4fc07b6d", savedByAnOlderVersion.profileName());
+    }
 }

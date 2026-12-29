@@ -1,5 +1,9 @@
 package com.dwurdy.heaphammer.metrics;
 
+import com.dwurdy.heaphammer.diagnostics.ClassHistogramCollector;
+
+import javax.management.ObjectName;
+import javax.management.openmbean.CompositeData;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -33,11 +37,41 @@ public class JvmMetricsCollector {
     }
 
     /**
-     * Requests a full collection so the next heap sample shows retained memory, not garbage
-     * that simply has not been collected yet. Used only when a run sets --explicit-gc=true.
+     * Runs a full collection so the next heap sample shows retained memory, not garbage
+     * that simply has not been collected yet.
+     *
+     * <p>{@code System.gc()} alone is not enough: -XX:+DisableExplicitGC (part of the widely
+     * copied "Aikar's flags") turns it into a no-op, and -XX:+ExplicitGCInvokesConcurrent makes
+     * it a concurrent cycle that leaves garbage behind. In both cases the live-object class
+     * histogram is used instead, because HotSpot always runs a stop-the-world full collection
+     * before it counts live objects.
+     *
+     * @return true if a collection is known to have run; false if the next sample may still
+     *         contain uncollected garbage
      */
-    public void requestFullGc() {
-        System.gc();
+    public boolean requestFullGc() {
+        long before = getTotalGcCount();
+        if (!isVmFlagSet("DisableExplicitGC") && !isVmFlagSet("ExplicitGCInvokesConcurrent")) {
+            System.gc();
+            if (getTotalGcCount() > before) {
+                return true;
+            }
+        }
+        return new ClassHistogramCollector().capture(1).isPresent() && getTotalGcCount() > before;
+    }
+
+    private static boolean isVmFlagSet(String flag) {
+        try {
+            Object option = ManagementFactory.getPlatformMBeanServer().invoke(
+                    new ObjectName("com.sun.management:type=HotSpotDiagnostic"),
+                    "getVMOption",
+                    new Object[]{flag},
+                    new String[]{"java.lang.String"});
+            return option instanceof CompositeData
+                    && "true".equals(String.valueOf(((CompositeData) option).get("value")));
+        } catch (Exception e) {
+            return false; // not a HotSpot JVM, or the flag does not exist on this version
+        }
     }
 
     public long getHeapUsedBytes() {

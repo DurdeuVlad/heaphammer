@@ -26,16 +26,19 @@ import java.util.concurrent.atomic.AtomicLong;
  * Service managing checkpoint capture across experiment lifecycle phases.
  */
 public class CheckpointService {
+    private static final int REPORTED_HISTOGRAM_CLASSES = 50;
+
     private final JvmMetricsCollector jvmMetrics;
     private final MinecraftMetricsCollector minecraftMetrics;
     private final CleanupValidator cleanupValidator;
     private final List<Checkpoint> checkpoints = new CopyOnWriteArrayList<>();
     private final DiagnosticCaptureService diagnosticCaptureService;
-    private final List<CompletableFuture<DiagnosticCaptureService.CaptureResult>> pendingCaptures = new CopyOnWriteArrayList<>();
+    private final List<CompletableFuture<Void>> pendingCaptures = new CopyOnWriteArrayList<>();
     private final List<String> diagnosticWarnings = new CopyOnWriteArrayList<>();
     private final AtomicLong runGeneration = new AtomicLong();
     private volatile ClassHistogram baselineHistogram;
     private volatile ClassHistogram finalHistogram;
+    private volatile boolean heapCollectedAtEveryCheckpoint = true;
 
     public CheckpointService(
             JvmMetricsCollector jvmMetrics,
@@ -65,8 +68,13 @@ public class CheckpointService {
         // The GC must finish before the heap is sampled. Requesting it afterwards (only in the
         // async diagnostic capture) left large heaps uncollected for whole runs, so every run
         // looked like monotonic growth and --explicit-gc=true had no effect on the verdict.
-        if (explicitGc) {
-            jvmMetrics.requestFullGc();
+        if (!explicitGc || !jvmMetrics.requestFullGc()) {
+            if (explicitGc && heapCollectedAtEveryCheckpoint) {
+                diagnosticWarnings.add("The JVM did not run the requested full GC; heap samples include uncollected garbage");
+            }
+            if (phase != CheckpointPhase.MANUAL) {
+                heapCollectedAtEveryCheckpoint = false;
+            }
         }
 
         MetricSample sample = new MetricSample(
@@ -96,8 +104,9 @@ public class CheckpointService {
                 .capture(phase, false); // heap already collected above when explicitGc is set
         if (diagnosticCaptureService.isEnabled()) {
             int checkpointIndex = checkpoints.size() - 1;
-            pendingCaptures.add(capture);
-            capture.thenAccept(result -> {
+            // Wait for the stored result, not just the capture: waiting on the capture alone let the
+            // report be built first, and it then lost the final histogram.
+            pendingCaptures.add(capture.thenAccept(result -> {
                 if (generation != runGeneration.get()) return;
                 checkpoints.set(checkpointIndex, new Checkpoint(
                         phase, iteration, checkpoint.timestampEpochMs(), checkpoint.metrics(), checkpoint.cleanupValid(),
@@ -105,7 +114,7 @@ public class CheckpointService {
                 diagnosticWarnings.addAll(result.warnings());
                 if (phase == CheckpointPhase.BASELINE && result.histogram() != null) baselineHistogram = result.histogram();
                 if (phase == CheckpointPhase.FINAL_CLEANUP && result.histogram() != null) finalHistogram = result.histogram();
-            });
+            }));
         }
         return checkpoint;
     }
@@ -113,7 +122,12 @@ public class CheckpointService {
     /** Completes without blocking the server thread once all queued evidence captures have settled. */
     public CompletableFuture<RunDiagnostics> awaitDiagnostics() {
         CompletableFuture<?>[] captures = pendingCaptures.toArray(new CompletableFuture<?>[0]);
-        return CompletableFuture.allOf(captures).thenApply(ignored -> buildRunDiagnostics());
+        long generation = runGeneration.get();
+        return CompletableFuture.allOf(captures).thenApply(ignored -> {
+            RunDiagnostics result = buildRunDiagnostics();
+            if (generation == runGeneration.get()) diagnosticCaptureService.retentionTracker().pause();
+            return result;
+        });
     }
 
     private RunDiagnostics buildRunDiagnostics() {
@@ -142,12 +156,19 @@ public class CheckpointService {
         }
         com.dwurdy.heaphammer.diagnostics.HistogramDiff histogramDiff =
                 finalHistogram == null ? null : finalHistogram.diff(baselineHistogram, 20);
+        // Diff over every class, then keep only the top of each snapshot for the report file.
         return new RunDiagnostics(
-                baselineHistogram, finalHistogram, histogramDiff,
+                baselineHistogram == null ? null : baselineHistogram.top(REPORTED_HISTOGRAM_CLASSES),
+                finalHistogram == null ? null : finalHistogram.top(REPORTED_HISTOGRAM_CLASSES), histogramDiff,
                 baselineRetention, finalRetention, retentionSeries,
                 baselineWorldStore, finalWorldStore,
                 baselineEvents, finalEvents,
                 new ArrayList<>(diagnosticWarnings));
+    }
+
+    /** False once any checkpoint of this run sampled the heap without a confirmed full GC. */
+    public boolean isHeapCollectedAtEveryCheckpoint() {
+        return heapCollectedAtEveryCheckpoint;
     }
 
     public List<Checkpoint> getCheckpoints() {
@@ -156,6 +177,7 @@ public class CheckpointService {
 
     public void clear() {
         runGeneration.incrementAndGet();
+        heapCollectedAtEveryCheckpoint = true;
         checkpoints.clear();
         pendingCaptures.clear();
         diagnosticWarnings.clear();

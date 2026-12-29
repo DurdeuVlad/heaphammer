@@ -14,7 +14,10 @@ public final class SyntheticLeakFixture {
         BOUNDED
     }
 
+    public static final int DEFAULT_SIZE_MB = 10;
+
     private static volatile Mode currentMode = Mode.OFF;
+    private static volatile int currentSizeMb = DEFAULT_SIZE_MB;
     private static final List<byte[]> LEAK_STORAGE = new CopyOnWriteArrayList<>();
     private static final int BOUNDED_MAX_ELEMENTS = 3;
     private static final Deque<byte[]> BOUNDED_STORAGE = new ArrayDeque<>();
@@ -27,6 +30,16 @@ public final class SyntheticLeakFixture {
 
     public static void setMode(Mode mode) {
         currentMode = Objects.requireNonNull(mode, "mode must not be null");
+    }
+
+    /** Sets the mode and the megabytes allocated per cycle by {@link #onCycle(int)}. */
+    public static void configure(Mode mode, int sizeMb) {
+        setMode(mode);
+        currentSizeMb = Math.max(1, sizeMb);
+    }
+
+    public static void onCycle(int iteration) {
+        onCycle(iteration, currentSizeMb);
     }
 
     public static void onCycle(int iteration, int sizeMb) {
@@ -75,6 +88,7 @@ public final class SyntheticLeakFixture {
 
     public static void reset() {
         currentMode = Mode.OFF;
+        currentSizeMb = DEFAULT_SIZE_MB;
         LEAK_STORAGE.clear();
         synchronized (BOUNDED_STORAGE) {
             BOUNDED_STORAGE.clear();

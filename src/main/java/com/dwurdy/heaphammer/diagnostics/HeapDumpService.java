@@ -1,8 +1,8 @@
 package com.dwurdy.heaphammer.diagnostics;
 
 import com.sun.management.HotSpotDiagnosticMXBean;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
  * Service for triggering on-demand and conditional JVM heap dumps (.hprof) asynchronously (BR-008, Section 15.6).
  */
 public class HeapDumpService {
-    private static final Logger LOGGER = LoggerFactory.getLogger(HeapDumpService.class);
+    private static final Logger LOGGER = LogManager.getLogger(HeapDumpService.class);
 
     private final HotSpotDiagnosticMXBean diagnosticMXBean;
     private final ExecutorService executor;

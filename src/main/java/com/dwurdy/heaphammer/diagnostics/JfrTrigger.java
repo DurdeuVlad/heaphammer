@@ -1,38 +1,38 @@
 package com.dwurdy.heaphammer.diagnostics;
 
-import jdk.jfr.Configuration;
-import jdk.jfr.FlightRecorder;
-import jdk.jfr.Recording;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
-import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.ParseException;
 
 /**
  * Programmatic controller for Java Flight Recorder captures (Section 15.6, Section 27).
+ *
+ * <p>Flight Recorder is looked up at run time: it is an optional part of the JVM (missing from some
+ * Java 8 builds and from trimmed runtimes), and one source then serves every Minecraft version.
  */
 public class JfrTrigger {
-    private static final Logger LOGGER = LoggerFactory.getLogger(JfrTrigger.class);
+    private static final Logger LOGGER = LogManager.getLogger(JfrTrigger.class);
 
-    private Recording activeRecording;
+    /** A {@code jdk.jfr.Recording}, or null while nothing is recorded. */
+    private Object activeRecording;
 
     public static boolean isAvailable() {
         try {
-            return FlightRecorder.isAvailable();
-        } catch (Throwable t) {
+            return (Boolean) Class.forName("jdk.jfr.FlightRecorder").getMethod("isAvailable").invoke(null);
+        } catch (ReflectiveOperationException | LinkageError e) {
             return false;
         }
     }
 
     public synchronized boolean isRecording() {
-        return activeRecording != null && activeRecording.getState() == RecordingStateActive();
-    }
-
-    private static jdk.jfr.RecordingState RecordingStateActive() {
-        return jdk.jfr.RecordingState.RUNNING;
+        try {
+            return activeRecording != null && "RUNNING".equals(String.valueOf(call("getState")));
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
     }
 
     public synchronized boolean start(String name) {
@@ -47,21 +47,17 @@ public class JfrTrigger {
         }
 
         try {
-            Configuration config;
-            try {
-                config = Configuration.getConfiguration("profile");
-            } catch (IOException | ParseException e) {
-                config = Configuration.getConfiguration("default");
-            }
-
-            Recording recording = new Recording(config);
-            recording.setName(name != null ? name : "HeapHammer-Recording");
-            recording.start();
+            Class<?> configurationType = Class.forName("jdk.jfr.Configuration");
+            Object recording = Class.forName("jdk.jfr.Recording").getConstructor(configurationType)
+                    .newInstance(configuration(configurationType));
+            recording.getClass().getMethod("setName", String.class)
+                    .invoke(recording, name != null ? name : "HeapHammer-Recording");
+            recording.getClass().getMethod("start").invoke(recording);
             this.activeRecording = recording;
-            LOGGER.info("Started JFR recording: {}", recording.getName());
+            LOGGER.info("Started JFR recording: {}", name);
             return true;
-        } catch (Exception e) {
-            LOGGER.error("Failed to start JFR recording: {}", e.getMessage(), e);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            LOGGER.error("Failed to start JFR recording", cause(e));
             return false;
         }
     }
@@ -76,26 +72,45 @@ public class JfrTrigger {
             Files.createDirectories(destinationDir);
             String name = (filename.endsWith(".jfr")) ? filename : filename + ".jfr";
             Path destFile = destinationDir.resolve(name);
-            activeRecording.dump(destFile);
+            activeRecording.getClass().getMethod("dump", Path.class).invoke(activeRecording, destFile);
             LOGGER.info("Dumped JFR recording to {}", destFile);
             return destFile;
-        } catch (IOException e) {
-            LOGGER.error("Failed to dump JFR recording to {}: {}", destinationDir, e.getMessage(), e);
+        } catch (ReflectiveOperationException | java.io.IOException e) {
+            LOGGER.error("Failed to dump JFR recording to {}", destinationDir, cause(e));
             return null;
         }
     }
 
     public synchronized void stop() {
-        if (activeRecording != null) {
-            try {
-                activeRecording.stop();
-                activeRecording.close();
-                LOGGER.info("Stopped JFR recording: {}", activeRecording.getName());
-            } catch (Exception e) {
-                LOGGER.error("Error stopping JFR recording: {}", e.getMessage(), e);
-            } finally {
-                activeRecording = null;
-            }
+        if (activeRecording == null) {
+            return;
         }
+        try {
+            call("stop");
+            call("close");
+            LOGGER.info("Stopped JFR recording.");
+        } catch (ReflectiveOperationException e) {
+            LOGGER.error("Error stopping JFR recording", cause(e));
+        } finally {
+            activeRecording = null;
+        }
+    }
+
+    /** The detailed "profile" settings, or the JVM's default ones where that preset is missing. */
+    private static Object configuration(Class<?> configurationType) throws ReflectiveOperationException {
+        java.lang.reflect.Method byName = configurationType.getMethod("getConfiguration", String.class);
+        try {
+            return byName.invoke(null, "profile");
+        } catch (InvocationTargetException e) {
+            return byName.invoke(null, "default");
+        }
+    }
+
+    private Object call(String method) throws ReflectiveOperationException {
+        return activeRecording.getClass().getMethod(method).invoke(activeRecording);
+    }
+
+    private static Throwable cause(Throwable error) {
+        return error instanceof InvocationTargetException && error.getCause() != null ? error.getCause() : error;
     }
 }

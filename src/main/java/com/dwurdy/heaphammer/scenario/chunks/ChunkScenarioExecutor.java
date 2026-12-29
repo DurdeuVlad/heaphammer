@@ -8,6 +8,9 @@ import com.dwurdy.heaphammer.domain.ExperimentSpec;
 import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.domain.ResolvedChunkOperation;
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
+import com.dwurdy.heaphammer.platform.PlatformAdapter;
+import com.dwurdy.heaphammer.scenario.UnloadWait;
+import com.dwurdy.heaphammer.scenario.WorkloadTally;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -23,6 +26,18 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
     private final ExecutionBudget budget;
     private final BiConsumer<CheckpointPhase, Integer> checkpointTrigger;
     private final Consumer<ExperimentState> completionCallback;
+
+    /** Longest wait for the server to load or generate one cycle's chunks (30 seconds). */
+    private static final int MAX_LOAD_TICKS = 600;
+
+    /** Tells which chunks are loaded and how many were unloaded; null where that cannot be read. */
+    private final PlatformAdapter platform;
+    private final WorkloadTally tally = new WorkloadTally();
+    private final List<ResolvedChunkOperation> stillLoading = new ArrayList<>();
+    private int loadTicksRemaining = 0;
+    private long chunksLoadedByTest = 0L;
+    private long unloadsBeforeTest = 0L;
+    private final UnloadWait unloadWait;
 
     private int currentIteration = 0;
     private int currentOperationIndex = 0;
@@ -41,11 +56,23 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
             BiConsumer<CheckpointPhase, Integer> checkpointTrigger,
             Consumer<ExperimentState> completionCallback
     ) {
+        this(plan, ticketManager, checkpointTrigger, completionCallback, null);
+    }
+
+    public ChunkScenarioExecutor(
+            ExperimentPlan plan,
+            ChunkTicketManager ticketManager,
+            BiConsumer<CheckpointPhase, Integer> checkpointTrigger,
+            Consumer<ExperimentState> completionCallback,
+            PlatformAdapter platform
+    ) {
+        this.platform = platform;
         this.plan = Objects.requireNonNull(plan, "plan must not be null");
         this.ticketManager = Objects.requireNonNull(ticketManager, "ticketManager must not be null");
         this.checkpointTrigger = Objects.requireNonNull(checkpointTrigger, "checkpointTrigger must not be null");
         this.completionCallback = Objects.requireNonNull(completionCallback, "completionCallback must not be null");
 
+        this.unloadWait = new UnloadWait(() -> platform == null ? 0 : platform.getLoadedChunkCount(plan.spec().dimension()));
         this.stateMachine = new ExperimentStateMachine();
         ExperimentSpec spec = plan.spec();
         this.budget = new ExecutionBudget(spec.maxOperationsPerTick(), spec.maxMillisPerTick());
@@ -73,14 +100,19 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
 
         // 1. Record pre-workload baseline on very first tick
         if (!baselineRecorded) {
+            unloadWait.begin();
+            unloadsBeforeTest = platform == null ? -1L : platform.getChunkUnloadCount();
             checkpointTrigger.accept(CheckpointPhase.BASELINE, 0);
             baselineRecorded = true;
             boolean isWarmup = currentIteration < plan.spec().warmupIterations();
             stateMachine.transitionTo(isWarmup ? ExperimentState.WARMING_UP : ExperimentState.RUNNING, "Starting iteration " + currentIteration);
         }
 
-        // 2. Handle hold delay countdown
+        // 2. Handle hold delay countdown, once every chunk is really there
         if (waitingForHold) {
+            if (waitForChunks()) {
+                return;
+            }
             if (holdTicksRemaining > 0) {
                 holdTicksRemaining--;
                 return;
@@ -94,6 +126,8 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
         if (waitingForSettle) {
             if (settleTicksRemaining > 0) {
                 settleTicksRemaining--;
+                return;
+            } else if (unloadWait.isWaiting()) {
                 return;
             } else {
                 waitingForSettle = false;
@@ -125,7 +159,9 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
             }
 
             if (ResolvedChunkOperation.ACTION_ACQUIRE.equals(op.action())) {
-                ticketManager.acquireTicket(op.dimension(), op.chunkX(), op.chunkZ());
+                if (ticketManager.acquireTicket(op.dimension(), op.chunkX(), op.chunkZ())) {
+                    stillLoading.add(op);
+                }
             } else if (ResolvedChunkOperation.ACTION_RELEASE.equals(op.action())) {
                 ticketManager.releaseTicket(op.dimension(), op.chunkX(), op.chunkZ());
             }
@@ -142,6 +178,8 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
                 waitingForHold = true;
                 holdCompletedForIteration = true;
                 holdTicksRemaining = plan.spec().holdTicks();
+                loadTicksRemaining = MAX_LOAD_TICKS;
+                chunksLoadedByTest += stillLoading.size();
                 stateMachine.transitionTo(ExperimentState.HOLDING, "Holding chunks for " + holdTicksRemaining + " ticks");
                 return;
             }
@@ -158,6 +196,49 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
         }
     }
 
+    /**
+     * A ticket only asks for a chunk. Up to 1.2.4 the hold started right away and let go after a
+     * second, so on a slow or young world the chunks were never finished and nothing was tested.
+     */
+    private boolean waitForChunks() {
+        if (platform != null) {
+            stillLoading.removeIf(op -> platform.isChunkLoaded(op.dimension(), op.chunkX(), op.chunkZ()));
+            if (!stillLoading.isEmpty() && loadTicksRemaining-- > 0) {
+                return true;
+            }
+            if (!stillLoading.isEmpty()) {
+                tally.addNote("Some test chunks did not finish loading within " + MAX_LOAD_TICKS / 20
+                        + " seconds. Use a smaller --batch, or run the test again now that part of the area exists.");
+            }
+        }
+        stillLoading.clear();
+        return false;
+    }
+
+    /**
+     * A chunk that players, the spawn area or a chunk loader keep loaded does not unload when the
+     * test lets go of it, so a mod that leaks on unload stays invisible. Up to 1.2.4 the default
+     * test ran in exactly such an area and passed beside a mod that kept every unloaded chunk.
+     */
+    private void recordUnloadedChunks() {
+        // Over the whole run, because a busy server may drop the chunks of one cycle during the next.
+        long unloaded = unloadsBeforeTest < 0L ? chunksLoadedByTest
+                : platform.getChunkUnloadCount() - unloadsBeforeTest;
+        if (unloaded > 0) {
+            tally.recordSuccess();
+        }
+        if (unloaded * 2 < chunksLoadedByTest) {
+            tally.addNote("Most test chunks stayed loaded after the test let go of them (because of players, the spawn "
+                    + "area or chunk loaders), so a leak on unload cannot show. Run again with --center=X,Z in chunk "
+                    + "coordinates, at least 50 chunks away from them.");
+        }
+    }
+
+    @Override
+    public WorkloadTally getTally() {
+        return tally;
+    }
+
     public synchronized void stop(String reason) {
         stateMachine.transitionTo(ExperimentState.STOPPING, "Stopping: " + reason);
         ticketManager.releaseAllTickets();
@@ -166,6 +247,7 @@ public class ChunkScenarioExecutor implements com.dwurdy.heaphammer.scenario.Sce
     }
 
     private void completeExperiment() {
+        recordUnloadedChunks();
         ticketManager.releaseAllTickets();
         checkpointTrigger.accept(CheckpointPhase.FINAL_CLEANUP, currentIteration);
         stateMachine.transitionTo(ExperimentState.COMPLETED, "Experiment completed successfully");

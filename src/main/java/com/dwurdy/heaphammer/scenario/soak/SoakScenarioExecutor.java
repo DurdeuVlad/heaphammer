@@ -6,6 +6,7 @@ import com.dwurdy.heaphammer.domain.ExperimentPlan;
 import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.domain.SoakSchedule;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.WorkloadTally;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -22,6 +23,7 @@ public final class SoakScenarioExecutor implements ScenarioExecutor {
     private final long durationTicks;
     private final long intervalTicks;
 
+    private WorkloadTally tally;
     private ScenarioExecutor currentCycle;
     private long tick;
     private long nextCycleTick;
@@ -82,6 +84,11 @@ public final class SoakScenarioExecutor implements ScenarioExecutor {
         currentCycle.tick();
 
         if (currentCycle.getStateMachine().getState().isTerminal()) {
+            WorkloadTally cycleTally = currentCycle.getTally();
+            if (cycleTally != null) {
+                if (tally == null) tally = new WorkloadTally();
+                tally.add(cycleTally);
+            }
             if (tick >= durationTicks) {
                 finish();
             } else {
@@ -126,6 +133,11 @@ public final class SoakScenarioExecutor implements ScenarioExecutor {
         stateMachine.transitionTo(ExperimentState.ABORTED, "Soak aborted: " + reason);
         completionSent = true;
         completionCallback.accept(ExperimentState.ABORTED);
+    }
+
+    @Override
+    public WorkloadTally getTally() {
+        return tally;
     }
 
     private static long safeTicks(long seconds) {

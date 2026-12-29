@@ -2,8 +2,8 @@ package com.dwurdy.heaphammer.infrastructure.config;
 
 import com.dwurdy.heaphammer.infrastructure.FileStorage;
 import com.dwurdy.heaphammer.infrastructure.json.GsonCodec;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,7 +15,7 @@ import java.util.Objects;
  * Service managing loading, persisting, and hot-reloading of HeapHammerConfig.
  */
 public class ConfigManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-config");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-config");
     private static volatile HeapHammerConfig activeConfig = new HeapHammerConfig();
     private static Path activeConfigPath = Paths.get(HeapHammerConfig.DEFAULT_CONFIG_PATH);
 

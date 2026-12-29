@@ -1,0 +1,62 @@
+name: Production server boot (1.21.1)
+
+# The live-server matrix and the unit tests run HeapHammer in the development environment, where
+# Minecraft keeps its readable names and every dependency is present. A released Fabric jar runs
+# against intermediary names instead, and that difference hid workloads that did nothing at all.
+# This job boots the *remapped release jar* on a plain Fabric dedicated server with only Fabric API
+# beside it, exactly as an admin would, runs every workload once and reads the reports.
+on:
+  push:
+    branches: ['master']
+  pull_request:
+    branches: ['master']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MC_VERSION: "1.21.1"
+
+jobs:
+  boot:
+    name: Boot and run every workload
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build release jar
+        run: chmod +x gradlew && ./gradlew remapJar --no-daemon
+      - name: Assemble a production server
+        run: |
+          set -euo pipefail
+          LOADER=$(grep '^loader_version=' gradle.properties | cut -d= -f2)
+          FAPI=$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)
+          JAR=$(find build/libs -name 'heaphammer-*.jar' ! -name '*sources*' ! -name '*dev*' | head -1)
+          echo "jar: $JAR"
+          mkdir -p server/mods
+          cp "$JAR" server/mods/
+          INSTALLER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/installer | python3 -c 'import json,sys; print(next(i["version"] for i in json.load(sys.stdin) if i["stable"]))')
+          curl -fsSL -o server/fabric-server-launch.jar "https://meta.fabricmc.net/v2/versions/loader/$MC_VERSION/$LOADER/$INSTALLER/server/jar"
+          # The GitHub release asset is the full Fabric API jar admins install (with every
+          # module nested); the Maven artifact of this old version loads without them.
+          FAPI_URL_VER=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$FAPI")
+          curl -fsSL -o "server/mods/fabric-api-$FAPI.jar" "https://github.com/FabricMC/fabric/releases/download/$FAPI_URL_VER/fabric-api-$FAPI_URL_VER.jar"
+          unzip -l "server/mods/fabric-api-$FAPI.jar" | grep -q 'META-INF/jars/fabric-lifecycle-events-v1' || { echo "::error::Fabric API jar has no lifecycle module"; exit 1; }
+          echo "eula=true" > server/eula.txt
+          printf 'online-mode=false\nlevel-type=flat\nview-distance=6\n' > server/server.properties
+      - name: Boot, run every workload, read the reports
+        run: python3 tools/production_smoke.py server
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-boot-1.21.1
+          path: |
+            server/server.log
+            server/heaphammer/reports/
+          if-no-files-found: ignore

@@ -10,8 +10,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * Server-side chunk ticket lifecycle manager for Minecraft 1.21.1 on Fabric.
  */
 public class FabricChunkTicketManager implements ChunkTicketManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-tickets");
 
     public static final TicketType<ChunkPos> HEAPHAMMER_TICKET = TicketType.create(
             "heaphammer",

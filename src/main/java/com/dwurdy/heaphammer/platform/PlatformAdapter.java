@@ -20,6 +20,24 @@ public interface PlatformAdapter {
 
     int getTotalLoadedChunkCount();
 
+    /** True once a chunk is fully loaded. Adapters that load chunks on the spot keep the default. */
+    default boolean isChunkLoaded(String dimension, int chunkX, int chunkZ) {
+        return true;
+    }
+
+    /**
+     * Called when a run starts and on every tick of it. Minecraft stops ticking entities and block entities in a
+     * dimension 15 seconds after its last player left, so a run started from the console would
+     * exercise frozen objects, and some of them are only let go by the next tick.
+     */
+    default void keepDimensionTicking(String dimension) {
+    }
+
+    /** Chunks unloaded since the server started, or -1 where the loader does not tell. */
+    default long getChunkUnloadCount() {
+        return -1L;
+    }
+
     int getActiveEntityCount(String dimension);
 
     boolean isDimensionAvailable(String dimension);
@@ -27,6 +45,14 @@ public interface PlatformAdapter {
     void registerServerTickHook(Consumer<Long> tickConsumer);
 
     boolean isServerReady();
+
+    /**
+     * Shows a message in the chat of everyone online who may use /hh: operators, and players
+     * with the permission node. May be called from any thread.
+     * The console gets the same text through the log.
+     */
+    default void tellOperators(String message) {
+    }
 
     /**
      * Returns the explicit runtime capability matrix. Adapters that do not
@@ -65,7 +91,7 @@ public interface PlatformAdapter {
 
     /**
      * Returns the Y of the first free block above the terrain at block column (x, z):
-     * the top of the {@code MOTION_BLOCKING_NO_LEAVES} heightmap plus one. Entity and
+     * the top of the {@code MOTION_BLOCKING} heightmap plus one. Entity and
      * block entity workloads use it so objects stand on the ground instead of a fixed
      * y=64, which floats them in the air on superflat worlds and buries them in caves
      * or mountains elsewhere.

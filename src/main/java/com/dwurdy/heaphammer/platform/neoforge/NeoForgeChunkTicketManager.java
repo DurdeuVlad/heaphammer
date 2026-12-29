@@ -1,8 +1,8 @@
 package com.dwurdy.heaphammer.platform.neoforge;
 
 import com.dwurdy.heaphammer.platform.ChunkTicketManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Operates strictly with primitive coordinate keys, never holding live LevelChunk references.
  */
 public class NeoForgeChunkTicketManager implements ChunkTicketManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-neoforge-tickets");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-neoforge-tickets");
 
     private final NeoForgeTicketBridge bridge;
     private final Map<String, Set<Long>> activeTicketsByDimension = new ConcurrentHashMap<>();

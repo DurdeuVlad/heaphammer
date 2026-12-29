@@ -79,7 +79,13 @@ public class ReportService {
                 "/hh run %s --seed=%d --center=%d,%d --radius=%d --iterations=%d --batch=%d --strategy=%s --warmup=%d --hold=%d --settle=%d",
                 scenario, spec.seed(), spec.centerX(), spec.centerZ(), spec.radius(), spec.iterations(), spec.batchSize(),
                 spec.strategy().toLowerCase(Locale.ROOT), spec.warmupIterations(), spec.holdTicks(), spec.settleTicks()));
-        if (spec.explicitGc()) command.append(" --explicit-gc=true");
+        command.append(" --explicit-gc=").append(spec.explicitGc());
+        if (!ExperimentSpec.DEFAULT_DIMENSION.equals(spec.dimension())) {
+            command.append(" --dimension=").append(spec.dimension());
+        }
+        if (spec.coverage() < 1.0) command.append(" --coverage=").append(spec.coverage());
+        if (!spec.includeMods().isEmpty()) command.append(" --include-mod=").append(String.join(",", spec.includeMods()));
+        if (!spec.excludeMods().isEmpty()) command.append(" --exclude-mod=").append(String.join(",", spec.excludeMods()));
         if (spec.entityProfile() != com.dwurdy.heaphammer.domain.EntityWorkloadProfile.TRANSIENT) {
             command.append(" --profile=").append(spec.entityProfile().name().toLowerCase(Locale.ROOT));
         }
@@ -114,6 +120,9 @@ public class ReportService {
         if (report.evidence().histogramDiff() != null) {
             sb.append("Histogram Growth: ").append(String.format(Locale.ROOT, "%+.2f MB\n",
                     report.evidence().histogramDiff().totalDeltaBytesMb()));
+            report.evidence().histogramDiff().topGrowingClasses().stream().limit(5).forEach(entry ->
+                    sb.append(String.format(Locale.ROOT, "  %+d %s (%+.2f MB)\n",
+                            entry.deltaInstances(), entry.className(), entry.deltaBytes() / (1024.0 * 1024.0))));
         }
         if (report.evidence().baselineRetention() != null && report.evidence().finalRetention() != null) {
             sb.append("Retention Census: ").append(report.evidence().baselineRetention().entries().size())
@@ -125,7 +134,23 @@ public class ReportService {
                     - report.evidence().baselineWorldStore().totalEntityCount()).append(" entity delta\n");
         }
         sb.append("Rationale: ").append(report.detection().rationale()).append("\n");
+        for (String warning : report.warnings()) {
+            sb.append("Warning: ").append(warning).append("\n");
+        }
         sb.append("Canonical Replay: ").append(report.canonicalCommand()).append("\n");
         return sb.toString();
+    }
+
+    /** The result of a run in a few lines, for the people who are waiting for it. */
+    public static List<String> formatVerdict(ExperimentReport report) {
+        List<String> lines = new ArrayList<>();
+        lines.add("[HeapHammer] " + report.spec().scenarioId().value() + " test "
+                + report.status().toLowerCase(Locale.ROOT) + " after " + report.durationMs() / 1000 + "s. "
+                + report.detection().rationale());
+        for (String warning : report.warnings()) {
+            lines.add("Warning: " + warning);
+        }
+        lines.add("Details: /hh report show last");
+        return lines;
     }
 }

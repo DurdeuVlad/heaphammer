@@ -80,4 +80,19 @@ class ReportServiceTest {
         assertTrue(cmd.contains("--warmup=2"));
         assertTrue(cmd.contains("--explicit-gc=true"));
     }
+
+    @Test
+    @DisplayName("The verdict of a finished run fits in a few chat lines, with every warning")
+    void testFormatVerdict() {
+        EnvironmentFingerprint env = new EnvironmentFingerprint("1.0", "1.21.1", "0.19.5", "21", 123L, "hash", Map.of());
+        DetectionResult det = new DetectionResult(DetectionClassification.PASS, 0.9, 0.0, 0.0, 0L, "PASS: Retained heap stable.");
+        ExperimentReport report = new ExperimentReport(ExperimentId.of("run-1"), 1000L, 43000L, "COMPLETED",
+                ExperimentSpec.builder().scenarioId(ScenarioId.ENTITIES).build(), env, List.of(), det, "/hh run",
+                List.of("3 operations were refused"));
+
+        assertEquals(List.of(
+                "[HeapHammer] entities test completed after 42s. PASS: Retained heap stable.",
+                "Warning: 3 operations were refused",
+                "Details: /hh report show last"), ReportService.formatVerdict(report));
+    }
 }

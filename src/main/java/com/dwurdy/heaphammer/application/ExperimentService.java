@@ -12,8 +12,8 @@ import com.dwurdy.heaphammer.scenario.chunks.ChunkScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.entities.EntityScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.players.PlayerScenarioExecutor;
 import com.dwurdy.heaphammer.scenario.soak.SoakScenarioExecutor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -25,7 +25,7 @@ import java.util.function.Function;
  * Orchestrator service managing experiment execution across server ticks.
  */
 public class ExperimentService {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-service");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-service");
 
     private final PlatformAdapter platform;
     private final SafetyCircuitBreaker circuitBreaker;
@@ -85,6 +85,8 @@ public class ExperimentService {
 
         this.activeExecutor = executor;
         recoveryJournal.recordStart(plan);
+        // Newer Minecraft versions pause a server without players: no tick would come to start the run.
+        platform.keepDimensionTicking(plan.spec().dimension());
         return executor;
     }
 
@@ -104,7 +106,8 @@ public class ExperimentService {
                     playerPort,
                     checkpoint,
                     completion,
-                    recoveryJournal
+                    recoveryJournal,
+                    platform::getTotalLoadedChunkCount
             );
         } else if (plan.spec().scenarioId().equals(ScenarioId.ENTITIES)
                 && plan.spec().entityProfile() != EntityWorkloadProfile.TRANSIENT) {
@@ -158,7 +161,8 @@ public class ExperimentService {
                         plan,
                         platform.getChunkTicketManager(),
                         checkpoint,
-                        completion
+                        completion,
+                        platform
                 );
             }
         } else if (plan.spec().scenarioId() == ScenarioId.ENTITIES) {
@@ -182,7 +186,8 @@ public class ExperimentService {
                     plan,
                     platform.getChunkTicketManager(),
                     checkpoint,
-                    completion
+                    completion,
+                    platform
             );
         }
         }
@@ -207,6 +212,10 @@ public class ExperimentService {
         return Optional.ofNullable(activeExecutor);
     }
 
+    public PlatformAdapter getPlatform() {
+        return platform;
+    }
+
     public CrashRecoveryJournal getRecoveryJournal() {
         return recoveryJournal;
     }
@@ -226,8 +235,9 @@ public class ExperimentService {
             }
 
             try {
+                platform.keepDimensionTicking(executor.getPlan().spec().dimension());
                 executor.tick();
-            } catch (Exception e) {
+            } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 LOGGER.error("Uncaught exception during experiment tick execution", e);
                 executor.stop("Internal execution error: " + e.getMessage());
             }

@@ -10,6 +10,7 @@ import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.domain.EntityWorkloadProfile;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.WorkloadTally;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -27,6 +28,7 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
     private final Consumer<ExperimentState> completionCallback;
     private final CrashRecoveryJournal recoveryJournal;
 
+    private final WorkloadTally tally = new WorkloadTally();
     private final Queue<UUID> activeEntityUuids = new ArrayDeque<>();
     private int currentIteration = 0;
     private int currentOperationIndex = 0;
@@ -145,16 +147,7 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
             }
 
             if (ResolvedEntityOperation.ACTION_SPAWN.equals(op.action())) {
-                UUID uuid;
-                double y = resolveY(op);
-                if (op.profile() == EntityWorkloadProfile.TRANSIENT) {
-                    uuid = adapter.spawnEntity(op.dimension(), op.entityTypeId(), op.x(), y, op.z());
-                } else {
-                    com.dwurdy.heaphammer.platform.EntityLifecyclePort port = adapter.getEntityLifecyclePort()
-                            .orElseThrow(() -> new IllegalStateException(
-                                    "Entity profile " + op.profile() + " is unsupported by this platform"));
-                    uuid = port.spawn(op.dimension(), op.entityTypeId(), op.x(), y, op.z(), op.profile());
-                }
+                UUID uuid = spawn(op);
                 if (uuid != null) {
                     activeEntityUuids.add(uuid);
                     if (recoveryJournal != null) recoveryJournal.recordEntitySpawned(uuid);
@@ -168,7 +161,11 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
             } else if (ResolvedEntityOperation.ACTION_REMOVE.equals(op.action())) {
                 UUID uuid = activeEntityUuids.poll();
                 if (uuid != null) {
-                    adapter.removeEntity(op.dimension(), uuid, op.removeMode());
+                    try {
+                        adapter.removeEntity(op.dimension(), uuid, op.removeMode());
+                    } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
+                        tally.recordError("removal of an entity", e);
+                    }
                     if (recoveryJournal != null) recoveryJournal.recordEntityRemoved(uuid);
                 }
             }
@@ -209,6 +206,37 @@ public class EntityScenarioExecutor implements ScenarioExecutor {
         adapter.getEntityLifecyclePort().ifPresent(com.dwurdy.heaphammer.platform.EntityLifecyclePort::cleanupTestEntities);
         stateMachine.transitionTo(ExperimentState.ABORTED, "Aborted: " + reason);
         completionCallback.accept(ExperimentState.ABORTED);
+    }
+
+    /** Spawns one entity, or returns null when the game refuses it or its mod throws. */
+    private UUID spawn(ResolvedEntityOperation op) {
+        com.dwurdy.heaphammer.platform.EntityLifecyclePort port = op.profile() == EntityWorkloadProfile.TRANSIENT
+                ? null
+                : adapter.getEntityLifecyclePort().orElseThrow(() -> new IllegalStateException(
+                        "Entity profile " + op.profile() + " is unsupported by this platform"));
+        if (tally.isBroken(op.entityTypeId())) {
+            return null;
+        }
+        try {
+            double y = resolveY(op);
+            UUID uuid = port == null
+                    ? adapter.spawnEntity(op.dimension(), op.entityTypeId(), op.x(), y, op.z())
+                    : port.spawn(op.dimension(), op.entityTypeId(), op.x(), y, op.z(), op.profile());
+            if (uuid == null) {
+                tally.recordRefused(op.entityTypeId());
+            } else {
+                tally.recordSuccess();
+            }
+            return uuid;
+        } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
+            tally.recordError(op.entityTypeId(), e);
+            return null;
+        }
+    }
+
+    @Override
+    public WorkloadTally getTally() {
+        return tally;
     }
 
     /** Resolves a surface sentinel Y to the terrain height at the operation's block column. */

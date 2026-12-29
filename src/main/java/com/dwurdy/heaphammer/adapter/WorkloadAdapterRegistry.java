@@ -1,8 +1,8 @@
 package com.dwurdy.heaphammer.adapter;
 
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Thread-safe registry and discovery manager for third-party Workload Adapters (Section 15.7, Issue #19).
  */
 public class WorkloadAdapterRegistry {
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-adapters");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-adapters");
     private static final WorkloadAdapterRegistry INSTANCE = new WorkloadAdapterRegistry();
 
     private final Map<String, WorkloadAdapter> adapters = new ConcurrentHashMap<>();

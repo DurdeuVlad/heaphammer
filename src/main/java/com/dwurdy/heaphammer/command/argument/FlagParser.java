@@ -4,9 +4,11 @@ import com.dwurdy.heaphammer.domain.ExperimentSpec;
 import com.dwurdy.heaphammer.domain.DiagnosticCollector;
 import com.dwurdy.heaphammer.domain.EntityWorkloadProfile;
 import com.dwurdy.heaphammer.domain.PlayerAction;
+import com.dwurdy.heaphammer.infrastructure.config.ConfigManager;
+import com.dwurdy.heaphammer.infrastructure.config.HeapHammerConfig;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 import java.util.*;
 
@@ -15,7 +17,7 @@ import java.util.*;
  */
 public class FlagParser {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("heaphammer-flags");
+    private static final Logger LOGGER = LogManager.getLogger("heaphammer-flags");
 
     public static Map<String, String> parseRawFlags(String[] args, int startIndex) {
         Map<String, String> flags = new HashMap<>();
@@ -40,8 +42,46 @@ public class FlagParser {
         return flags;
     }
 
+    /**
+     * Command defaults that give a verdict on their own: two warm-up cycles, six measured ones,
+     * and enough objects per cycle that a mod keeping all of them passes the leak threshold.
+     */
+    private static final int COMMAND_ITERATIONS = 8;
+    private static final int COMMAND_WARMUP = 2;
+    private static final int COMMAND_BATCH = 40;
+    /**
+     * How far from the command source the chunk workload starts when no center is given, on top of
+     * its radius. Chunks near a player or the world spawn stay loaded, so testing there shows
+     * nothing; the longest view distance (32) plus the server's own margin ends at 45 chunks.
+     */
+    private static final int COMMAND_CHUNK_OFFSET = 48;
+
     public static ExperimentSpec parseSpec(String[] args, int startIndex, int defaultCenterX, int defaultCenterZ) {
-        return parseBuilder(args, startIndex, defaultCenterX, defaultCenterZ).build();
+        Map<String, String> flags = parseRawFlags(args, startIndex);
+        ExperimentSpec.Builder builder = parseBuilder(args, startIndex, defaultCenterX, defaultCenterZ);
+        applyCommandDefaults(flags, builder);
+        ExperimentSpec spec = builder.build();
+        if (!flags.containsKey("center")) {
+            spec = builder.center(defaultCenterX + COMMAND_CHUNK_OFFSET + spec.radius(), defaultCenterZ).build();
+        }
+        return spec;
+    }
+
+    private static void applyCommandDefaults(Map<String, String> flags, ExperimentSpec.Builder builder) {
+        HeapHammerConfig config = ConfigManager.getActiveConfig();
+        if (!flags.containsKey("batch")) {
+            builder.batchSize(config == null ? COMMAND_BATCH : Math.min(COMMAND_BATCH, config.getMaxBatchSize()));
+        }
+        // Counting objects that should be gone finds leaks far too small to show in the heap.
+        if (!flags.containsKey("diagnostics")) {
+            builder.diagnosticCollectors(List.of(DiagnosticCollector.RETENTION, DiagnosticCollector.HISTOGRAM));
+        }
+        // A caller who picks one of the two is counting cycles, so leave both to them.
+        if (flags.containsKey("iterations") || flags.containsKey("warmup")) {
+            return;
+        }
+        builder.iterations(config == null ? COMMAND_ITERATIONS : Math.min(COMMAND_ITERATIONS, config.getMaxIterations()));
+        builder.warmupIterations(config == null ? COMMAND_WARMUP : Math.min(COMMAND_WARMUP, config.getMaxWarmupIterations()));
     }
 
     /**
@@ -63,6 +103,7 @@ public class FlagParser {
         Map<String, String> flags = parseRawFlags(args, startIndex);
         ExperimentSpec.Builder builder = parseBuilder(args, startIndex, sourceBlockX, sourceBlockZ);
         builder.scenarioId(scenarioId);
+        applyCommandDefaults(flags, builder);
         if (!flags.containsKey("radius")) {
             builder.radius(ExperimentSpec.DEFAULT_RADIUS * defaultRadiusMultiplier);
         }
@@ -85,8 +126,15 @@ public class FlagParser {
             if (parts.length == 2) {
                 try {
                     builder.center(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim()));
-                } catch (NumberFormatException ignored) {}
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Invalid value for flag '--center' (expected X,Z): " + flags.get("center"));
+                }
+            } else {
+                throw new IllegalArgumentException("Invalid value for flag '--center' (expected X,Z): " + flags.get("center"));
             }
+        }
+        if (flags.containsKey("dimension")) {
+            builder.dimension(flags.get("dimension").trim());
         }
         if (flags.containsKey("radius")) {
             try {
@@ -213,9 +261,6 @@ public class FlagParser {
             List<String> classes = Arrays.stream(value.split(","))
                     .map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toList());
             builder.trackedClasses(classes);
-            if (!classes.isEmpty() && !flags.containsKey("diagnostics")) {
-                builder.diagnosticCollectors(List.of(DiagnosticCollector.RETENTION));
-            }
         }
 
         return builder;

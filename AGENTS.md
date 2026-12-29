@@ -21,7 +21,7 @@ HeapHammer is a **deterministic server workload and retained-memory regression f
 - **Hexagonal Architecture (Ports & Adapters)**:
   - The core domain (`domain`, `scenario`, `detection`, `reporting`, `storage`, `infrastructure`) is **100% pure Java** with **zero** Minecraft (`net.minecraft.*`) or mod loader imports.
   - All game interactions pass through explicit port interfaces in `com.dwurdy.heaphammer.platform` (`PlatformAdapter`, `ChunkTicketManager`).
-  - This guarantees binary portability across all 14 supported Minecraft version branches (`master` / `1.21.1` + `ver/1.21.4` … `ver/1.14.4`, `ver/1.12.2-forge`, `ver/1.7.10-forge`).
+  - This guarantees binary portability across all 16 supported Minecraft version branches (`master` / `1.21.1` + `ver/26.3`, `ver/26.1.2`, `ver/1.21.4` … `ver/1.14.4`, `ver/1.12.2-forge`, `ver/1.7.10-forge`).
 
 ---
 

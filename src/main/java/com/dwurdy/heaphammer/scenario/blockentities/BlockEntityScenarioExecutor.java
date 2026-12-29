@@ -9,6 +9,7 @@ import com.dwurdy.heaphammer.domain.ExperimentSpec;
 import com.dwurdy.heaphammer.domain.ExperimentState;
 import com.dwurdy.heaphammer.platform.PlatformAdapter;
 import com.dwurdy.heaphammer.scenario.ScenarioExecutor;
+import com.dwurdy.heaphammer.scenario.WorkloadTally;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -26,6 +27,7 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
     private final Consumer<ExperimentState> completionCallback;
     private final CrashRecoveryJournal recoveryJournal;
 
+    private final WorkloadTally tally = new WorkloadTally();
     private int currentIteration = 0;
     private int currentOperationIndex = 0;
     private int holdTicksRemaining = 0;
@@ -148,7 +150,7 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
 
             if (ResolvedBlockEntityOperation.ACTION_PLACE.equals(op.action())) {
                 int y = op.usesSurfaceY() ? adapter.getSurfaceY(op.dimension(), op.x(), op.z()) : op.y();
-                if (adapter.placeBlockEntity(op.dimension(), op.blockEntityTypeId(), op.x(), y, op.z())) {
+                if (place(op, y)) {
                     if (op.usesSurfaceY()) {
                         resolvedSurfaceY.put(columnKey(op.x(), op.z()), y);
                     }
@@ -158,8 +160,7 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
                 }
             } else if (ResolvedBlockEntityOperation.ACTION_REMOVE.equals(op.action())) {
                 Integer y = op.usesSurfaceY() ? resolvedSurfaceY.remove(columnKey(op.x(), op.z())) : Integer.valueOf(op.y());
-                if (y != null && adapter.removeBlockEntity(op.dimension(), op.x(), y, op.z())
-                        && recoveryJournal != null) {
+                if (y != null && remove(op, y) && recoveryJournal != null) {
                     recoveryJournal.recordBlockRemoved(op.x(), y, op.z());
                 }
             }
@@ -199,6 +200,40 @@ public class BlockEntityScenarioExecutor implements ScenarioExecutor {
         adapter.removeAllTestBlockEntities(plan.spec().dimension());
         stateMachine.transitionTo(ExperimentState.ABORTED, "Aborted: " + reason);
         completionCallback.accept(ExperimentState.ABORTED);
+    }
+
+    /** Places one block entity; false when the game refuses it or its mod throws. */
+    private boolean place(ResolvedBlockEntityOperation op, int y) {
+        if (tally.isBroken(op.blockEntityTypeId())) {
+            return false;
+        }
+        try {
+            boolean placed = adapter.placeBlockEntity(op.dimension(), op.blockEntityTypeId(), op.x(), y, op.z());
+            if (placed) {
+                tally.recordSuccess();
+            } else {
+                tally.recordRefused(op.blockEntityTypeId());
+            }
+            return placed;
+        } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
+            tally.recordError(op.blockEntityTypeId(), e);
+            // The block may have been set before its mod threw, so let REMOVE clear the column.
+            return true;
+        }
+    }
+
+    private boolean remove(ResolvedBlockEntityOperation op, int y) {
+        try {
+            return adapter.removeBlockEntity(op.dimension(), op.x(), y, op.z());
+        } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
+            tally.recordError(op.blockEntityTypeId(), e);
+            return false;
+        }
+    }
+
+    @Override
+    public WorkloadTally getTally() {
+        return tally;
     }
 
     private static long columnKey(int x, int z) {

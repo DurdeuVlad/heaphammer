@@ -12,6 +12,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -74,12 +76,15 @@ public final class NeoForgeEntityLifecyclePort implements EntityLifecyclePort {
         if (server == null) return 0;
         int count = 0;
         for (ServerLevel level : server.getAllLevels()) {
+            // Collected first: discarding while walking the live list throws.
+            List<Entity> found = new ArrayList<>();
             for (Entity entity : level.getAllEntities()) {
-                if (entity.getTags().contains(DirectNeoForgePlatformAdapter.TEST_ENTITY_TAG)) {
-                    entity.discard();
-                    count++;
+                if (entity != null && entity.getTags().contains(DirectNeoForgePlatformAdapter.TEST_ENTITY_TAG)) {
+                    found.add(entity);
                 }
             }
+            found.forEach(Entity::discard);
+            count += found.size();
         }
         testEntities.clear();
         return count;

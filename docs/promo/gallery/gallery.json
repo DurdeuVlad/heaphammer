@@ -1,52 +1,72 @@
 [
  {
-  "file": "01-entities.jpg",
-  "title": "Mob farm swarms on demand",
-  "description": "/hh run entities spawns seeded batches of mobs, runs them for a set time, discards them and checks what memory stays behind."
+  "file": "01-memory.jpg",
+  "title": "What a memory leak looks like",
+  "description": "Your server fills up with things a mod forgot to let go of, until it crashes. HeapHammer finds out if that happens on yours. The tank is a model built for this picture."
  },
  {
-  "file": "02-blockentities.jpg",
-  "title": "Machines placed and broken",
-  "description": "/hh run blockentities places block entities, ticks them and removes them, cycle after cycle."
+  "file": "02-mobs.jpg",
+  "title": "One command, a swarm of mobs",
+  "description": "/hh run entities adds mobs, removes them, and does it again while it watches the memory."
  },
  {
   "file": "03-suspicious.jpg",
-  "title": "Catch a leak in about a minute",
-  "description": "A real run with a leaking test mod: SUSPICIOUS, +13.35 MB per cycle, R² 0.94, in 15 seconds. The replay line reruns it exactly."
+  "title": "SUSPICIOUS: something stays in memory",
+  "description": "The result says what was left behind, for example 10 of 10 iron golems. Here with a leaking test mod."
  },
  {
-  "file": "04-diff.jpg",
+  "file": "04-machines.jpg",
+  "title": "Test your machines",
+  "description": "/hh run blockentities places block entities, lets them run and takes them away again."
+ },
+ {
+  "file": "05-pass.jpg",
+  "title": "PASS: the memory stays clean",
+  "description": "Take mods out, test again, and see when the leak is gone. This run took 28 seconds."
+ },
+ {
+  "file": "06-players.jpg",
+  "title": "Test players that join and leave",
+  "description": "/hh run players checks what your mods keep after somebody logs off."
+ },
+ {
+  "file": "07-mods.jpg",
+  "title": "Which one of your mods is it?",
+  "description": "Think of every block as a mod. HeapHammer helps you narrow it down, one test at a time."
+ },
+ {
+  "file": "08-crash.jpg",
+  "title": "Do not wait for this",
+  "description": "Out of memory after a few days online is the classic sign of a leaking mod."
+ },
+ {
+  "file": "09-raid.jpg",
+  "title": "Because it always crashes at the worst moment",
+  "description": "Players install nothing. Only the server needs HeapHammer."
+ },
+ {
+  "file": "10-happy.jpg",
+  "title": "Fix the leak, keep the server up",
+  "description": "Works on Forge, Fabric and NeoForge, from Minecraft 1.7.10 to 26.3."
+ },
+ {
+  "file": "11-diff.jpg",
   "title": "Prove which change caused it",
-  "description": "/hh report diff compares two runs in the same environment: +0.13 MB per cycle without the leaking mod, +13.35 with it. PASS to SUSPICIOUS."
+  "description": "/hh report diff compares two runs: +0.13 MB per cycle without the leaking mod, +13.35 with it."
  },
  {
-  "file": "05-histogram.jpg",
-  "title": "See what fills the heap",
-  "description": "/hh diagnostics histogram lists the top classes by size. /hh diagnostics heapdump writes an .hprof for MAT or JProfiler."
+  "file": "12-histogram.jpg",
+  "title": "See what fills the memory",
+  "description": "/hh diagnostics histogram lists the biggest classes. /hh diagnostics heapdump writes a file for MAT or JProfiler."
  },
  {
-  "file": "06-doctor.jpg",
-  "title": "Check the server first",
-  "description": "/hh doctor shows readiness, loaded chunks and any test tickets HeapHammer still holds."
+  "file": "13-status.jpg",
+  "title": "Watch a run live",
+  "description": "/hh status shows the test, its phase and how far it is."
  },
  {
-  "file": "07-status.jpg",
-  "title": "Watch every run live",
-  "description": "/hh status shows the experiment, its phase, the iteration and the tickets it holds right now."
- },
- {
-  "file": "08-ceiling.jpg",
-  "title": "Refuses runs that are too big",
-  "description": "Oversized runs are rejected, and the message names the config key to raise."
- },
- {
-  "file": "09-config.jpg",
+  "file": "14-config.jpg",
   "title": "Limits you control",
-  "description": "/hh config show lists every ceiling, the tick budget and the memory circuit breaker. Edit the JSON, then /hh config reload."
- },
- {
-  "file": "10-commands.jpg",
-  "title": "Every command tab-completes",
-  "description": "Operator level 2 by default, with LuckPerms and Fabric Permissions API nodes for each command group."
+  "description": "Every ceiling is in one file, and runs that are too big for your server are refused."
  }
 ]

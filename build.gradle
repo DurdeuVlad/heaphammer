@@ -37,7 +37,7 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	implementation "com.google.code.gson:gson:2.11.0"
-	implementation "org.slf4j:slf4j-api:2.0.13"
+	// Logging goes through log4j, which comes with every Minecraft version; slf4j only since 1.17.
 
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
