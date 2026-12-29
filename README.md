@@ -10,6 +10,8 @@
 
 **Deterministic Minecraft server stress testing and retained-memory regression detection.**
 
+**[Read the wiki](https://durdeuvlad.github.io/heaphammer/)**: how to find a memory leak, step by step.
+
 [![Release](https://img.shields.io/badge/release-v1.3.1-orange.svg?style=flat-square)](https://github.com/DurdeuVlad/heaphammer/releases)
 [![CurseForge](https://img.shields.io/badge/CurseForge-HeapHammer-F16436?style=flat-square&logo=curseforge&logoColor=white)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1687734?style=flat-square&logo=curseforge&logoColor=white&color=F16436&label=downloads)](https://www.curseforge.com/minecraft/mc-mods/heaphammer)
