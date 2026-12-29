@@ -8,7 +8,7 @@ keywords: [block entity, blockentities, tile entity, machine, chest, furnace, ho
 /hh run blockentities
 ```
 
-Finds machines that stay registered somewhere after they are broken. In the code of the game, every block that holds something or does something on its own is a *block entity*: chests, furnaces, hoppers, signs, and nearly every machine of a tech mod.
+Finds machines that stay registered somewhere after they are broken. It tests every *block entity*: chests, furnaces, hoppers, signs, and nearly every machine of a tech mod.
 
 {{ picture("machines", "Chests, furnaces, hoppers: placed in rows, then all taken away.", "A player with a hammer in front of rows of chests, furnaces, hoppers and barrels") }}
 

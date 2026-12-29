@@ -6,11 +6,11 @@ keywords: [install, start, begin, setup, mods folder, how to use, run, quick sta
 
 ## 1. Make a copy of your server
 
-Copy the whole server folder and start the copy on another port, or on your own computer. You will want to take mods out later, and **you never want to do that with your real world**: the blocks of a missing mod vanish from it.
+Copy the whole server folder and start the copy on another port, or on your own computer. Later you take mods out, and **never do that with your real world**: the blocks of a missing mod vanish from it.
 
 {{ picture("copy", "Players stay on the real one. The hammer goes to the copy.", "Two floating islands with the same house, two players on the left one, a player with a hammer on the right one") }}
 
-No room for a copy? One test on the real server is fine in a quiet hour. Read [Is it safe?](../server/safety.md) first.
+No room for a copy? See [Is it safe?](../server/safety.md)
 
 ## 2. Install the mod
 
@@ -32,7 +32,7 @@ The answer tells you that it has started:
 
 {{ chat("/hh run chunks", "Started Experiment: hh-20261229-035708-7212 (8 cycles, radius 6)", "The verdict appears here when it is done. /hh status shows the progress.") }}
 
-Wait. On a small server it takes about 30 seconds, and the server stops for a moment ten times while Java cleans up. That is part of the measurement.
+On a small server it takes about 30 seconds, and the server stops for a moment ten times while Java cleans up.
 
 ## 4. Read the verdict
 
@@ -48,7 +48,7 @@ This server is clean. With a leaking mod it looks like this:
 
 ## 5. Then the other three
 
-A mod can treat chunks well and still keep every dead mob. Run all four, one after the other:
+Run all four, one after the other:
 
 ```text
 /hh run chunks
