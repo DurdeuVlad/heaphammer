@@ -27,36 +27,31 @@
   --mono:Mono,Consolas,monospace;
   --cut:none;
   --cut-small:none;
+  --hs:.94;            /* size of the heading font against the shared layout */
+  --round:.375rem;--round-small:.25rem;
 }
 body :is(h1,h2,h3,.home,.home b,.side summary,.toc b,th,.card b,.next a,.admonition-title,.search li b){font-stretch:118%;font-weight:750;letter-spacing:-.02em}
 body .bar,body .foot,body pre{--ink:#eef1f5;--soft:#aab3c0;--link:#a9cbff;--panel:#2c313a;--raised:#3a414c;--deep:#0f1115;--mark:#ff6a45;--on-mark:#1b0c07;color:var(--ink)}
-body .bar{background:var(--iron)}
-body .home{font-size:1.4375rem}body .home span{font-weight:400}
+body .bar{background:var(--iron)}body .home span{font-weight:400}
 body .home img{image-rendering:auto}
 body .bar::after{content:"";position:absolute;left:0;right:0;bottom:-.25rem;height:.25rem;background:#d8391b}
-body .foot{background:var(--iron);margin-top:1.875rem}
-body .top{background:var(--paper),#fffaf8;border-bottom:1px solid var(--rule);padding-bottom:2.125rem;position:relative}
-body .top h1{font-size:clamp(2.125rem,4.4vw,3.5rem);line-height:1}
+body .foot{background:var(--iron)}
+body .top{background:var(--paper),#fffaf8;border-bottom:1px solid var(--rule);position:relative}
 body .top p{color:var(--ink)}
-body .text h2{font-size:1.8125rem;margin-top:3.125rem}body .text h3{font-size:1.25rem}
-body .frame{--shelf:#fbf3f1}
-body .side summary{font-size:1.0625rem;padding-top:1rem}
 body .side [aria-current]{background:#fff;box-shadow:inset 4px 0 var(--mark)}
-body .toc b{font-size:.9375rem}
-body th{font-size:.9375rem;background:none;border-bottom:2px solid var(--ink)}
-body td{border-bottom:1px solid var(--rule)}
-body .setting{border-bottom:1px solid var(--rule)}
-body .text .setting h3{font-family:var(--mono);letter-spacing:0;font-weight:700;font-stretch:100%}body .text .setting h3 code{background:none;padding:0}
+body .text .setting h3{font-family:var(--mono);letter-spacing:0;font-weight:700;font-stretch:100%}
 body :is(.answer,.next a){background:var(--panel)}
-body .answer h3{font-size:1.375rem}
-body .next a{font-size:1.1875rem}
 body .admonition{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}
-body .admonition-title{font-size:1.0625rem}
 body .button{font-weight:700}
 body .button.quiet{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}
 body .shot img{box-shadow:0 0 0 1px var(--rule)}
-body .search{background:#fff}body .search input{background:var(--deep)}body .search form button{background:var(--panel)}body .search li a.on{background:var(--panel)}body .search li b{font-size:1.125rem}
+body .search{background:#fff}body .search input{background:var(--deep)}body .search form button{background:var(--panel)}body .search li a.on{background:var(--panel)}
 pre{border-left:6px solid #d8391b}
+body .frame .top{margin-top:3rem;padding:2.25rem 2.5rem;border:1px solid var(--rule);border-radius:var(--r)}
+body .side a[aria-current]{background:var(--panel);box-shadow:inset 3px 0 var(--mark)}
+body .foot{margin-top:0}
+body pre{border-left:4px solid #d8391b}
+@media(max-width:560px){body .frame .top{margin-top:1.5rem;padding:1.5rem}}
 
 /* Game chat */
 .chat{background:#16181d;color:#ffb52b;font:.9375rem/1.65 Game,var(--mono);padding:.8125rem 1rem;margin:1rem 0;max-width:58em;overflow-wrap:anywhere}
@@ -100,7 +95,11 @@ pre{border-left:6px solid #d8391b}
 #r-clean:checked~.chat .on-leak,#r-leak:checked~.chat .on-clean{display:none}
 @media(prefers-reduced-motion:reduce){.chart :is(.clean,.leak){transition:none}}
 @media(max-width:940px){.bench{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.chart text{font-size:28px}.chart .n{font-size:26px}.chart .name{font-size:29px}body .home,body .home b{font-size:1.0312rem;font-stretch:100%;gap:.375rem}body .links .get{padding-inline:.6875rem}.sheet{padding:.75rem}.chat{font-size:.8438rem}}
+@media(max-width:560px){.chart text{font-size:28px}.chart .n{font-size:26px}.chart .name{font-size:29px}.sheet{padding:.75rem}.chat{font-size:.8438rem}}
 
 body .pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media(max-width:560px){body .pair{grid-template-columns:1fr;gap:0}}
+
+body .side summary{font-size:1.0625rem}
+@media(max-width:560px){body .home b{font-size:1rem}}
+@media(max-width:360px){body .home b{font-size:.8125rem}body .home img{width:1.375rem;height:1.375rem}}
