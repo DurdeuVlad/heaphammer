@@ -1,0 +1,22 @@
+{
+ "about": "A real run on a dedicated server. Only the numbers the wiki shows are kept.",
+ "run": "hh-20261229-035708-7212",
+ "heaphammer": "1.3.1",
+ "minecraft": "1.21.1",
+ "loader": "neoforge-21.1.248",
+ "command": "/hh run chunks",
+ "slopeMb": 0.0,
+ "verdict": "PASS",
+ "rationale": "PASS: Retained heap stable across cycles (slope = 0.00 MB/cycle, net delta = 2.11 MB).",
+ "heapMb": [
+  163.53,
+  165.65,
+  165.65,
+  165.66,
+  165.66,
+  165.66,
+  165.66,
+  165.66,
+  165.66
+ ]
+}
