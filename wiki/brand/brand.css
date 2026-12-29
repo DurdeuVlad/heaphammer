@@ -100,4 +100,4 @@ pre{border-left:6px solid #d8391b}
 #r-clean:checked~.chat .on-leak,#r-leak:checked~.chat .on-clean{display:none}
 @media(prefers-reduced-motion:reduce){.chart :is(.clean,.leak){transition:none}}
 @media(max-width:940px){.bench{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.chart text{font-size:28px}.chart .n{font-size:26px}.chart .name{font-size:29px}body .home,body .home b{font-size:18px;font-stretch:100%;gap:7px}body .links .get{padding-inline:11px}.sheet{padding:12px}.chat{font-size:13.5px}}
+@media(max-width:560px){.chart text{font-size:28px}.chart .n{font-size:26px}.chart .name{font-size:29px}body .home,body .home b{font-size:16.5px;font-stretch:100%;gap:6px}body .links .get{padding-inline:11px}.sheet{padding:12px}.chat{font-size:13.5px}}
