@@ -1,6 +1,6 @@
 ---
 title: For mod authors
-description: Somebody reported a leak in your mod. How to see it, find it and prove that it is gone.
+description: How to see a reported leak, find it and prove that it is gone.
 keywords: [developer, mod author, fix, leak, weak reference, unload event, listener, static map, replay, test, ci, java]
 ---
 
@@ -24,8 +24,6 @@ To test only your own mobs and machines:
 | `ServerPlayer` stays | Something kept per player and not removed on logout. Or it still holds the old body after a respawn |
 | Your machine stays | A list of machines, a network or a listener it never leaves when it is removed |
 
-Two rules prevent most of it:
-
 - **Keep the ID, not the thing.** A UUID, a chunk position or a block position holds nothing in memory.
 - **Whatever adds must have a partner that removes,** for the unloading case too, not only for death or breaking.
 
@@ -33,7 +31,7 @@ Not sure who holds it? [A heap dump shows the chain](../find/mod.md#5-or-look-in
 
 ## Prove that it is gone
 
-Run the same command with the old and the new version and compare the two with `/hh report diff`. That is also a good line for your changelog.
+Run the same command with the old and the new version and compare the two with `/hh report diff`.
 
 ## Test it on every change
 
