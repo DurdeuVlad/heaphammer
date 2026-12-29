@@ -10,6 +10,8 @@ keywords: [block entity, blockentities, tile entity, machine, chest, furnace, ho
 
 Finds machines that stay registered somewhere after they are broken. In the code of the game, every block that holds something or does something on its own is a *block entity*: chests, furnaces, hoppers, signs, and nearly every machine of a tech mod.
 
+{{ picture("machines", "Chests, furnaces, hoppers: placed in rows, then all taken away.", "A player with a hammer in front of rows of chests, furnaces, hoppers and barrels") }}
+
 ## What happens
 
 HeapHammer places 40 of them in a grid on the ground where you stand, 8 wide and 5 deep, with a gap between. It holds them for one second and removes them, 8 times. From the server console the grid is at the coordinates 0, 0.

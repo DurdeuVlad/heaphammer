@@ -8,6 +8,8 @@ keywords: [install, start, begin, setup, mods folder, how to use, run, quick sta
 
 Copy the whole server folder and start the copy on another port, or on your own computer. You will want to take mods out later, and **you never want to do that with your real world**: the blocks of a missing mod vanish from it.
 
+{{ picture("copy", "Players stay on the real one. The hammer goes to the copy.", "Two floating islands with the same house, two players on the left one, a player with a hammer on the right one") }}
+
 No room for a copy? One test on the real server is fine in a quiet hour. Read [Is it safe?](../server/safety.md) first.
 
 ## 2. Install the mod

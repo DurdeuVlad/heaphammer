@@ -13,6 +13,14 @@ Java fills the memory you give it, cleans up, and fills it again. A server that 
 | It crashes when many players are online, and never when few are | Too little memory for that many players |
 | The low points of the saw climb for hours or days, then it crashes. After a restart all is well again | **A leak.** This is what HeapHammer is for |
 
+<div class="pair" markdown="1">
+
+{{ picture("tank-clean", "The memory as a tank. Things come, things go, and there is room.", "A big glass tank with a pig, a barrel and a block inside") }}
+
+{{ picture("tank-full", "The same tank with a leak. Things come, and nothing goes.", "The same tank, cracked and full to the rim") }}
+
+</div>
+
 ## Leaks need work to show
 
 A server on which nobody plays does not leak, because the mod that forgets to clean up has nothing to forget. That is why such a leak can take days to crash a server, and why a test on an empty server finds nothing.

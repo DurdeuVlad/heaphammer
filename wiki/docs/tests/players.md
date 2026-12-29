@@ -10,6 +10,8 @@ keywords: [player test, login, logout, join, leave, respawn, teleport, cohort, h
 
 Finds mods that keep a player after they log off or respawn. One such player costs 1 to 5 MB with a big pack, and a busy server has hundreds of logins a day. In five of the big packs we tried, this test found a real leak in one of the mods.
 
+{{ picture("players", "Test players: a real login with nobody behind it.", "Grey figures stand in a circle on a meadow, one of them is just appearing") }}
+
 ## What happens
 
 A test player joins the server and leaves again, 8 times. It is a real login that every mod notices, only without a person behind it. The names start with `hh_test_`, such as `hh_test_1c99b469`.

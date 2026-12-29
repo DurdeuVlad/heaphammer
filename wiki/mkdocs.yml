@@ -19,7 +19,7 @@ extra:
     name: HeapHammer
     theme_colour: "#1b1e24"
     heading_font: fonts/archivo.woff2
-    picture: shots/01-memory.webp
+    picture: pictures/tank-full.webp
     search_hint: out of memory, INCONCLUSIVE, batch...
     runs_on: "Server-side mod for Minecraft 1.7.10 to 26.3, on Fabric, NeoForge and Forge. Players install nothing."
     download: https://www.curseforge.com/minecraft/mc-mods/heaphammer

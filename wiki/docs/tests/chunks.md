@@ -10,6 +10,8 @@ keywords: [chunk test, elytra, map mod, claims, radius, center, strategy, spiral
 
 Finds mods that remember a chunk after it is gone: maps, land claims, anything that listens to chunks being loaded.
 
+{{ picture("chunks", "Pieces of land that come and go. If one stays, somebody is holding it.", "Pieces of land with trees and a river float apart in the sky") }}
+
 ## What happens
 
 1. HeapHammer loads 40 chunks, at least 48 chunks away from you. Near a player or the world spawn chunks never unload, and a leak would stay hidden.

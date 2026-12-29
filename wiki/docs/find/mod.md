@@ -31,6 +31,8 @@ This tells you **whose mobs** leak. The mod that keeps them can still be another
 
 This always works, and it is quicker than it sounds: 200 mods take about 8 rounds.
 
+{{ picture("halving", "Half of the mods go into chests. Does it still leak?", "A wall of twenty different blocks beside an empty half, with four full chests in front") }}
+
 1. Note the run that said SUSPICIOUS. `/hh report list` shows the names of the last ten.
 2. Stop the copy. Move half of the mods into another folder.
 3. Start it with **a new world**, and run the same test twice. The second result counts.

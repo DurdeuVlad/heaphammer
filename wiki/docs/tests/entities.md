@@ -10,6 +10,8 @@ keywords: [entity test, mob farm, entities, damage indicator, zombie, include-mo
 
 Finds mods that remember a mob after it is gone: damage numbers, health bars, kill counters, mobs that never sign off.
 
+{{ picture("mobs", "Spawned, counted, sent away. Who is still on the list?", "A player with a clipboard in the middle of a meadow full of mobs") }}
+
 ## What happens
 
 HeapHammer spawns 40 mobs on the ground within 24 blocks of you, holds them for one second and removes them. It does this 8 times and counts how many are still in memory.

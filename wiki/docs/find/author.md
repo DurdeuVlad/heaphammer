@@ -6,6 +6,8 @@ keywords: [report, issue, github, bug report, replay, seed, evidence, mod author
 
 A report that says "your mod leaks memory" is hard to act on. One that can be repeated in a minute gets fixed. Before you write, check that you have the newest version of the mod, and that nobody reported it yet.
 
+{{ picture("evidence", "What stays, how to see it, how to repeat it.", "A player hands an open book to a mod author, with a zombie in a glass jar between them") }}
+
 ## Copy this
 
 ```text
