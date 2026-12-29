@@ -4,7 +4,7 @@ description: Who may use /hh, and how to give it to somebody who is not an opera
 keywords: [luckperms, permission, op, operator, node, heaphammer.admin, moderator, console]
 ---
 
-Without any setup, **operators of level 2 and higher** and the server console may do everything. Nobody else even sees the command.
+Without any setup, **operators of level 2 and higher** and the server console may do everything. Nobody else sees the command.
 
 ## With LuckPerms on Fabric
 
@@ -34,4 +34,4 @@ Only the operator level counts there. HeapHammer does not ask LuckPerms.
 
 ## The console is enough
 
-You do not have to be in the game. Everything on this wiki works in the server console, without the `/`.
+Everything on this wiki works in the server console, without the `/`.

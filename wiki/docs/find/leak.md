@@ -1,10 +1,10 @@
 ---
 title: Is it a leak at all?
-description: Full memory is normal. Memory that never comes back is not. How to tell the two apart.
+description: Full memory is normal. Memory that never comes back is not.
 keywords: [out of memory, OutOfMemoryError, java heap space, ram, crash, spark, gc, garbage, lag, Xmx, restart]
 ---
 
-Java fills the memory you give it, cleans up, and fills it again. A server that shows "7 of 8 GB used" can be perfectly healthy. What counts is **how much is left after cleaning up**, and whether that number grows from day to day.
+Java fills the memory you give it, cleans up, and fills it again. A server that shows "7 of 8 GB used" can be healthy. What counts is **how much is left after cleaning up**, and whether that number grows from day to day.
 
 | What you see | What it usually is |
 |---|---|
@@ -23,12 +23,10 @@ Java fills the memory you give it, cleans up, and fills it again. A server that 
 
 ## Leaks need work to show
 
-A server on which nobody plays does not leak, because the mod that forgets to clean up has nothing to forget. That is why such a leak can take days to crash a server, and why a test on an empty server finds nothing.
-
-HeapHammer does the work: it loads chunks, mobs, machines or players, takes them away, and does it again. Each round is a *cycle*. After each cycle it lets Java clean up and measures. A plain run takes about half a minute on a small server, longer with a big pack.
+A server on which nobody plays does not leak. HeapHammer does the work: it loads chunks, mobs, machines or players, takes them away, and does it again. Each round is a *cycle*. After each cycle it lets Java clean up and measures. A plain run takes about half a minute on a small server, longer with a big pack.
 
 ## HeapHammer or spark?
 
-Use both. [spark](https://spark.lucko.me/) shows what your server is busy with, and what is in memory **now**. HeapHammer shows whether memory **comes back** after a certain kind of work, and does the same work again whenever you want. For lag, start with spark. For "crashes every three days", start here.
+Use both. [spark](https://spark.lucko.me/) shows what your server is busy with, and what is in memory **now**. HeapHammer shows whether memory **comes back** after a certain kind of work. For lag, start with spark. For "crashes every three days", start here.
 
 Next: [Your first test](first.md)
