@@ -1,0 +1,68 @@
+# HeapHammer wiki. How it is built: README.md in this folder.
+site_name: HeapHammer Wiki
+site_description: Find the mod that leaks memory on your Minecraft server. How to run HeapHammer, read its verdict and track down the mod.
+site_url: https://durdeuvlad.github.io/heaphammer/
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: null
+  custom_dir: shell/theme
+  static_templates: [404.html]
+
+hooks: [shell/hooks.py]
+
+extra:
+  data_module: heaphammer_data.py
+  brand:
+    name: HeapHammer
+    theme_colour: "#1b1e24"
+    heading_font: fonts/archivo.woff2
+    picture: shots/01-memory.webp
+    search_hint: out of memory, INCONCLUSIVE, batch...
+    runs_on: "Server-side mod for Minecraft 1.7.10 to 26.3, on Fabric, NeoForge and Forge. Players install nothing."
+    download: https://www.curseforge.com/minecraft/mc-mods/heaphammer
+    source: https://github.com/DurdeuVlad/heaphammer
+    issues: https://github.com/DurdeuVlad/heaphammer/issues
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+      toc_depth: 2-3
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Home: index.md
+  - Find the leak:
+      - Is it a leak at all?: find/leak.md
+      - Your first test: find/first.md
+      - Read the verdict: find/verdict.md
+      - Which mod is it?: find/mod.md
+      - Tell the author of the mod: find/author.md
+      - Questions and problems: faq.md
+  - The four tests:
+      - Chunks: tests/chunks.md
+      - Mobs: tests/entities.md
+      - Machines and chests: tests/blockentities.md
+      - Players: tests/players.md
+      - Long runs: tests/long.md
+  - On your server:
+      - Which file do I need?: server/versions.md
+      - Is it safe?: server/safety.md
+      - Permissions: server/permissions.md
+      - Limits: server/limits.md
+      - All commands: server/commands.md
+      - All flags: server/flags.md
+      - Reports and other files: server/files.md
+  - Modpacks and mods:
+      - Test every update: packs/updates.md
+      - The Diagnostics Pack: packs/diagnostics.md
+      - For mod authors: packs/authors.md

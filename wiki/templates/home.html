@@ -1,0 +1,19 @@
+{% extends "main.html" %}
+{% block kind %}wide{% endblock %}
+{% block hero %}
+<section class="bench">
+  <div class="say">
+    <h1>Which mod eats the memory?</h1>
+    <p>Type one command. HeapHammer loads chunks, lets them go again, and measures what stays behind. Half a minute later your chat says PASS or SUSPICIOUS.</p>
+    <p class="go"><a class="button" href="{{ 'find/first/'|url }}">Run your first test</a><a class="button quiet" href="{{ 'find/mod/'|url }}">Find the mod</a></p>
+    <p class="for">{{ config.extra.brand.runs_on }}</p>
+  </div>
+  <form class="sheet" aria-label="Two real runs of the same command">
+    <input type="radio" name="r" id="r-clean"><input type="radio" name="r" id="r-leak" checked>
+    <p class="pick"><label for="r-clean">Clean server</label><label for="r-leak">With a leaking mod</label></p>
+    <p class="axis">Memory added since the start, in MB</p>
+    {{ data.home_chart() }}
+    <div class="chat"><div class="cmd">/hh run chunks</div><div class="on-clean">{{ data.say('clean') }}</div><div class="on-leak">{{ data.say('leak') }}</div></div>
+  </form>
+</section>
+{% endblock %}
