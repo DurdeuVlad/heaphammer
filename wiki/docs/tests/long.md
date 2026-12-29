@@ -6,7 +6,7 @@ keywords: [soak, duration, interval, overnight, long test, hours, slow leak, ite
 
 ## First: more, not longer
 
-A leak grows with the work. Before you let something run all night, do more in the same time:
+A leak grows with the work, so first do more in the same time:
 
 ```text
 /hh run chunks --batch=100 --iterations=20
@@ -28,6 +28,6 @@ This runs two cycles every five minutes for eight hours, and gives one verdict a
 
 ## What to look for
 
-Over a long run the straight line matters more than the size. An `R²` close to 1.00 with a slope that is not zero means that something grows all the time, however slowly.
+An `R²` close to 1.00 with a slope that is not zero means that something grows all the time, however slowly.
 
-HeapHammer calls growth SUSPICIOUS above 5 MB per cycle, or when it counts things that should be gone. Between 0.5 and 5 MB on a straight line it says INCONCLUSIVE and asks for a larger batch. Do that before you worry.
+HeapHammer calls growth SUSPICIOUS above 5 MB per cycle, or when it counts things that should be gone. Between 0.5 and 5 MB on a straight line it says INCONCLUSIVE and asks for a larger batch.

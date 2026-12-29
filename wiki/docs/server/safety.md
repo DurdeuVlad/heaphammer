@@ -4,7 +4,7 @@ description: What a test does to your world, what it never touches, and what hap
 keywords: [safe, live server, production, world, corruption, crash, recovery, cleanup, stop, lag, pause, circuit breaker, backup]
 ---
 
-**The short answer:** use a copy of your server. If you cannot, a test on the real one in a quiet hour is fine, and these are the things to know.
+Use a copy of your server. If you cannot, a test on the real one in a quiet hour is fine.
 
 ## What it touches
 
@@ -33,7 +33,7 @@ Ends the run at once and removes everything it placed. If something is still the
 
 ## If the server crashes in the middle
 
-HeapHammer keeps a list of what it has placed. At the next start it removes what is left on its own. We tried it: the server was killed in the middle of a machine test, and the next start removed 37 test blocks and said so in the log.
+HeapHammer keeps a list of what it has placed. At the next start it removes what is left on its own and says so in the log. This was tried in the middle of a machine test.
 
 ## If memory runs out
 
