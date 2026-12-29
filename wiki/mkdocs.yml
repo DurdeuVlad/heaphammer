@@ -66,3 +66,5 @@ nav:
       - Test every update: packs/updates.md
       - The Diagnostics Pack: packs/diagnostics.md
       - For mod authors: packs/authors.md
+  - Versions:
+      - Version history: history.md

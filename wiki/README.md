@@ -40,3 +40,14 @@ Every command was typed on a NeoForge 1.21.1 server with 1.3.1. To be checked at
 - The player test leaves files in `playerdata`, `stats` and `advancements` (`tests/players.md`).
 - `/hh stop` ends with "Not one operation of the workload succeeded" (`find/verdict.md`).
 - NeoForge and Forge do not ask LuckPerms (`server/permissions.md`).
+
+## At every release: the version history
+
+`/history/` shows players what each version has, what came later and what is broken in it. It is made from
+`versions.txt`; how to write an entry stands at the top of that file.
+
+1. Write the entry of the new version from its release notes, one per version number, and leave the date empty. It stays
+   hidden until the tag exists. A tag without an entry only gets a link to its release notes, and the build says so.
+2. If a version is only for one Minecraft version, or a line only true there, start the line with `[1.20.1]`.
+3. Go through the `?` lines at the top: a problem that is fixed now becomes a `!` line of the new version, one that was
+   found becomes a new `?` line.
