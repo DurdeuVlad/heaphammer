@@ -71,4 +71,4 @@ The difference: `rerun` works the steps out again, so mobs of a new mod take par
 /hh fixture reset
 ```
 
-HeapHammer then loses 10 MB per cycle itself. The verdict must be SUSPICIOUS. Good for trying it out, and for being sure that the test works on your server. **Do not forget the last line.**
+HeapHammer then loses 10 MB per cycle itself, and the verdict must be SUSPICIOUS. **Do not forget the last line.**

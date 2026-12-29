@@ -19,7 +19,7 @@ Finds mods that remember a chunk after it is gone: maps, land claims, anything t
 3. It waits until the game has unloaded them, cleans up and counts.
 4. It does this 8 times. The first 2 rounds are warm-up and do not count.
 
-New land is generated if nobody has been there. On your real world that makes the save file a little bigger, one more reason for [a copy](../find/first.md#1-make-a-copy-of-your-server).
+New land is generated if nobody has been there. That makes the save file a little bigger, so use [a copy](../find/first.md#1-make-a-copy-of-your-server).
 
 ## Useful variations
 
@@ -33,4 +33,4 @@ New land is generated if nobody has been there. On your real world that makes th
 
 `--strategy` is the order in which chunks are picked: `spiral` (the normal one), `ring`, `random_walk`, `hotspot_churn` or `grid_sweep`. Check the spelling: a wrong name is not reported.
 
-All flags: [All flags](../server/flags.md)
+[All flags](../server/flags.md)
