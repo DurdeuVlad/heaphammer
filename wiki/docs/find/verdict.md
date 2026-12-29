@@ -16,7 +16,7 @@ If it says **PASS (PLATEAU)**, memory grew at first and then stopped. That was a
 
 {{ stamp("SUSPICIOUS", 0, 8, 17, 25, 33, 42, 50, 58) }}
 
-Something is leaking. HeapHammer says so for one of two reasons:
+Something is leaking. One of two reasons:
 
 - **It counted.** Chunks, mobs, machines or players that should be gone are still there, and there are more after every cycle. The text names them, for example `851 of 851 LevelChunk`. This finds leaks that are far too small to see in the memory.
 - **It measured.** Memory grew by more than 5 MB in every cycle, on a straight line.
@@ -48,7 +48,7 @@ HeapHammer could not remove its own test things, so the numbers mean nothing. Ty
 /hh report show last
 ```
 
-This is the report of the leaking run on the front page:
+The leaking run from the front page:
 
 ```text
 === HeapHammer Report: hh-20261229-040510-5097 ===
